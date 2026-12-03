@@ -3,7 +3,7 @@ import AppKit
 extension DynamicIslandPlayerView {
 
 
-    private func selectLibraryTab(_ tab: LibraryTab) {
+    func selectLibraryTab(_ tab: LibraryTab) {
         guard tab != activeLibraryTab else { return }
         activeLibraryTab = tab
         isPlaylistSearchActive = true

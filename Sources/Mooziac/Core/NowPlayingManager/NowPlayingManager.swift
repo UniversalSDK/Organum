@@ -466,6 +466,9 @@ extension NowPlayingManager {
         rcc.playCommand.addTarget { [weak self] _ in
             guard let self = self else { return .commandFailed }
             guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() {
+                return .success
+            }
             if self.isPreventAutoplayOnWakeEnabled {
                 let elapsed = Date().timeIntervalSince1970 - self.lastWakeUnlockTimestamp
                 if elapsed < 4.0 {
@@ -480,6 +483,9 @@ extension NowPlayingManager {
         rcc.pauseCommand.isEnabled = true
         rcc.pauseCommand.addTarget { [weak self] _ in
             guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() {
+                return .success
+            }
             self?.pause()
             return .success
         }
@@ -489,6 +495,9 @@ extension NowPlayingManager {
             _ = self_unused
             guard let self = self else { return .commandFailed }
             guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() {
+                return .success
+            }
             if self.isPreventAutoplayOnWakeEnabled && !self.currentState.isPlaying {
                 let elapsed = Date().timeIntervalSince1970 - self.lastWakeUnlockTimestamp
                 if elapsed < 4.0 {
@@ -503,6 +512,9 @@ extension NowPlayingManager {
         rcc.nextTrackCommand.isEnabled = true
         rcc.nextTrackCommand.addTarget { [weak self] _ in
             guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() {
+                return .success
+            }
             self?.nextTrack()
             return .success
         }
@@ -510,6 +522,9 @@ extension NowPlayingManager {
         rcc.previousTrackCommand.isEnabled = true
         rcc.previousTrackCommand.addTarget { [weak self] _ in
             guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() {
+                return .success
+            }
             self?.previousTrack()
             return .success
         }

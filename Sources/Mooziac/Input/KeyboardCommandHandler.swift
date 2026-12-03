@@ -72,6 +72,9 @@ enum KeyboardCommandHandler {
             return true
 
         case 49: // Spacebar
+            if isRepeat {
+                return true
+            }
             NowPlayingManager.shared.togglePlayPause()
             let isPlaying = !NowPlayingManager.shared.currentState.isPlaying
             showOverlay(isPlaying ? "Play" : "Pause")

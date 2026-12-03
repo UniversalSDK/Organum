@@ -28,6 +28,7 @@ public final class VideoPlayerCoordinator: NSObject, YouTubePlayerBridgeDelegate
         center.playCommand.isEnabled = true
         center.playCommand.addTarget { [weak self] _ in
             guard let self = self, self.isYouTubeActive else { return .commandFailed }
+            if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() { return .success }
             self.play()
             return .success
         }
@@ -35,6 +36,7 @@ public final class VideoPlayerCoordinator: NSObject, YouTubePlayerBridgeDelegate
         center.pauseCommand.isEnabled = true
         center.pauseCommand.addTarget { [weak self] _ in
             guard let self = self, self.isYouTubeActive else { return .commandFailed }
+            if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() { return .success }
             self.pause()
             return .success
         }
@@ -42,6 +44,7 @@ public final class VideoPlayerCoordinator: NSObject, YouTubePlayerBridgeDelegate
         center.togglePlayPauseCommand.isEnabled = true
         center.togglePlayPauseCommand.addTarget { [weak self] _ in
             guard let self = self, self.isYouTubeActive else { return .commandFailed }
+            if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() { return .success }
             self.togglePlayPause()
             return .success
         }
@@ -49,6 +52,7 @@ public final class VideoPlayerCoordinator: NSObject, YouTubePlayerBridgeDelegate
         center.nextTrackCommand.isEnabled = true
         center.nextTrackCommand.addTarget { [weak self] _ in
             guard let self = self, self.isYouTubeActive else { return .commandFailed }
+            if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() { return .success }
             self.nextVideo()
             return .success
         }
@@ -56,6 +60,7 @@ public final class VideoPlayerCoordinator: NSObject, YouTubePlayerBridgeDelegate
         center.previousTrackCommand.isEnabled = true
         center.previousTrackCommand.addTarget { [weak self] _ in
             guard let self = self, self.isYouTubeActive else { return .commandFailed }
+            if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() { return .success }
             self.previousVideo()
             return .success
         }

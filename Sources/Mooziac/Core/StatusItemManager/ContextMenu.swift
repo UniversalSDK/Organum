@@ -317,6 +317,33 @@ extension StatusItemManager {
         openMusicItem.target = self
         menu.addItem(openMusicItem)
 
+        let likedTrayItem = NSMenuItem(
+            title: L("Favorites (Liked Songs)", "Избранное (понравившиеся)"),
+            action: #selector(openLikedSongsFromTrayMenu),
+            keyEquivalent: ""
+        )
+        likedTrayItem.target = self
+        likedTrayItem.image = NSImage(systemSymbolName: "heart.fill", accessibilityDescription: nil)
+        menu.addItem(likedTrayItem)
+
+        let historyTrayItem = NSMenuItem(
+            title: L("Listening History", "История прослушивания"),
+            action: #selector(openHistoryFromTrayMenu),
+            keyEquivalent: ""
+        )
+        historyTrayItem.target = self
+        historyTrayItem.image = NSImage(systemSymbolName: "clock", accessibilityDescription: nil)
+        menu.addItem(historyTrayItem)
+
+        let playlistsTrayItem = NSMenuItem(
+            title: L("Playlists & Queue", "Плейлисты и очередь"),
+            action: #selector(openPlaylistsFromTrayMenu),
+            keyEquivalent: ""
+        )
+        playlistsTrayItem.target = self
+        playlistsTrayItem.image = NSImage(systemSymbolName: "music.note.list", accessibilityDescription: nil)
+        menu.addItem(playlistsTrayItem)
+
         let pinRes = makeCapsuleToggleMenuItem(
             title: L("Pin Player on Top"),
             isOn: isPinnedOnTop,
@@ -893,6 +920,27 @@ extension StatusItemManager {
     // MARK: - YouTube Mode Integration
     @objc func openMusicFromMenu() {
         mainViewController.showFullBrowser()
+        if let btn = statusItem.button, !panel.isVisible {
+            showPanel(btn)
+        }
+    }
+
+    @objc private func openLikedSongsFromTrayMenu() {
+        mainViewController.showMiniPlayerLibrary(tab: .likedSongs)
+        if let btn = statusItem.button, !panel.isVisible {
+            showPanel(btn)
+        }
+    }
+
+    @objc private func openHistoryFromTrayMenu() {
+        mainViewController.showMiniPlayerLibrary(tab: .history)
+        if let btn = statusItem.button, !panel.isVisible {
+            showPanel(btn)
+        }
+    }
+
+    @objc private func openPlaylistsFromTrayMenu() {
+        mainViewController.showMiniPlayerLibrary(tab: .playlists)
         if let btn = statusItem.button, !panel.isVisible {
             showPanel(btn)
         }

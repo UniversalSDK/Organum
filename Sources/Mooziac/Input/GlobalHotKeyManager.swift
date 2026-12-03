@@ -39,6 +39,7 @@ public final class GlobalHotKeyManager {
     private var accessibilityRetryCount: Int = 0
     private var didBecomeActiveObserver: NSObjectProtocol?
     private var hotKeyRefs: [EventHotKeyRef?] = []
+    public private(set) var lastHardwareMediaKeyTimestamp: TimeInterval = 0
     private var eventHandler: EventHandlerRef?
     private var activeCarbonHoldTimer: Timer?
     private var activeCarbonHotKeyID: UInt32?
@@ -309,6 +310,13 @@ public final class GlobalHotKeyManager {
         AXIsProcessTrusted()
     }
 
+    public func shouldSuppressRemoteCommand(within window: TimeInterval = 0.35, now: TimeInterval = Date().timeIntervalSince1970) -> Bool {
+        guard isEnabled, mediaKeyEventTap != nil || isAccessibilityGranted else {
+            return false
+        }
+        return (now - lastHardwareMediaKeyTimestamp) < window
+    }
+
     public func requestAccessibilityAccess() {
         let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         let options = [promptKey: true] as CFDictionary
@@ -383,7 +391,15 @@ public final class GlobalHotKeyManager {
     private func registerHardwareMediaKeyMonitor() {
         if localSystemMonitor == nil {
             localSystemMonitor = NSEvent.addLocalMonitorForEvents(matching: .systemDefined) { [weak self] event in
-                if self?.handleSystemMediaEvent(event) == true {
+                // Only intercept `.systemDefined` locally when the global `CGEventTap` is
+                // attached and actually swallowing hardware keys before `rcd`. When
+                // Accessibility is not granted yet (`mediaKeyEventTap == nil`), macOS `rcd`
+                // already delivers media keys via `MPRemoteCommandCenter`; handling them
+                // in `localSystemMonitor` as well causes a double-toggle (pause -> play).
+                guard let self = self, self.mediaKeyEventTap != nil else {
+                    return event
+                }
+                if self.handleSystemMediaEvent(event) {
                     return nil
                 }
                 return event
@@ -472,6 +488,9 @@ public final class GlobalHotKeyManager {
         let isUp = (keyState == 0x0B)
         guard isDown || isUp else {
             return true
+        }
+        if isDown && !isRepeat {
+            lastHardwareMediaKeyTimestamp = Date().timeIntervalSince1970
         }
 
         let perform = { [weak self] in

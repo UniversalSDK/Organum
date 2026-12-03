@@ -189,13 +189,15 @@ extension NowPlayingManager {
         let js = """
         (function() {
             var video = document.querySelector('video');
-            var isCurrentlyPlaying = video ? (!video.paused && !video.ended) : false;
+            var player = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
+            var playerState = (player && typeof player.getPlayerState === 'function') ? player.getPlayerState() : -99;
+            var isCurrentlyPlaying = video ? (!video.paused && !video.ended) : (playerState === 1);
             var wantsPlay = !isCurrentlyPlaying;
 
             window.__mooziacAutoplayPending = wantsPlay;
             window.__mooziacPlaybackSuppressed = !wantsPlay;
+            window.__mooziacBlockAutoplay = !wantsPlay;
             if (wantsPlay) {
-                window.__mooziacBlockAutoplay = false;
                 window.__mooziacAutoplayAttempts = 0;
                 window.__mooziacAutoplayRetryScheduled = false;
                 if (window.__mooziacAudioOutput && typeof window.__mooziacAudioOutput.prepare === 'function') {
@@ -216,13 +218,13 @@ extension NowPlayingManager {
             \(Self.playFromPageJS)
 
             try {
-                var player = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
                 if (player && typeof player.getPlayerState === 'function') {
                     var state = player.getPlayerState();
                     var vidData = (typeof player.getVideoData === 'function') ? player.getVideoData() : null;
                     var hasVid = !!(vidData && vidData.video_id);
-                    if (state === 1) {
-                        player.pauseVideo();
+                    if (!wantsPlay) {
+                        if (typeof player.pauseVideo === 'function') { player.pauseVideo(); }
+                        if (video && !video.paused) { video.pause(); }
                         return;
                     } else if (hasVid && (state === 2 || state === 3 || state === 5 || state === -1)) {
                         player.playVideo();
@@ -233,10 +235,10 @@ extension NowPlayingManager {
 
             var video = document.querySelector('video');
             if (video && video.readyState >= 2 && !isNaN(video.duration) && video.duration > 0) {
-                if (video.paused) {
+                if (!wantsPlay) {
+                    if (!video.paused) video.pause();
+                } else if (video.paused) {
                     video.play().catch(function(){});
-                } else {
-                    video.pause();
                 }
                 return;
             }

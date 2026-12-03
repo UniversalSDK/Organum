@@ -155,4 +155,61 @@ final class MediaKeysAndBlockerTests: XCTestCase {
         XCTAssertFalse(manager.processMediaKey(keyCode: 17, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, actions: rec.actions))
         XCTAssertTrue(rec.events().isEmpty)
     }
+
+    func testSpacebarRepeatIgnoredAndPlayPauseTimestampDeduplication() {
+        var spaceOverlay = ""
+        let firstSpace = KeyboardCommandHandler.handle(keyCode: 49, modifierFlags: [], isRepeat: false) { text in
+            spaceOverlay = text
+        }
+        XCTAssertTrue(firstSpace)
+        XCTAssertFalse(spaceOverlay.isEmpty)
+
+        var repeatOverlay = ""
+        let repeatSpace = KeyboardCommandHandler.handle(keyCode: 49, modifierFlags: [], isRepeat: true) { text in
+            repeatOverlay = text
+        }
+        XCTAssertTrue(repeatSpace)
+        XCTAssertTrue(repeatOverlay.isEmpty)
+
+        let manager = GlobalHotKeyManager.shared
+        let original = manager.isEnabled
+        manager.isEnabled = true
+        defer { manager.isEnabled = original }
+
+        let rec = makeRecordingActions()
+        _ = manager.processMediaKey(keyCode: 16, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, actions: rec.actions)
+        let stamped = manager.lastHardwareMediaKeyTimestamp
+        XCTAssertGreaterThan(stamped, 0)
+        // Expired window never suppresses regardless of Accessibility trust
+        XCTAssertFalse(manager.shouldSuppressRemoteCommand(within: 0.35, now: stamped + 1.0))
+    }
+
+    @MainActor
+    func testMiniPlayerLibraryButtonAndDirectTabSwitching() {
+        let vc = MainViewController()
+        let panel = StatusItemPanel(contentViewController: vc)
+        vc.setBrowserVisible(false)
+        let size = vc.currentPreferredPanelSize()
+        panel.setFrame(NSRect(origin: .zero, size: size), display: false)
+        vc.view.layoutSubtreeIfNeeded()
+
+        let player = vc.dynamicIslandPlayer
+        player.frame = NSRect(origin: .zero, size: size)
+        player.layoutSubtreeIfNeeded()
+
+        XCTAssertFalse(player.libraryButton.isHidden)
+        XCTAssertTrue(player.topRightStack.arrangedSubviews.contains(player.libraryButton))
+        XCTAssertEqual(player.libraryButton.frame.width, 24)
+        XCTAssertEqual(player.libraryButton.frame.height, 24)
+
+        player.expandLibrary(tab: .likedSongs)
+        XCTAssertTrue(player.isSettingsExpanded)
+        XCTAssertEqual(player.activeSettingsMode, .playlist)
+        XCTAssertEqual(player.activeLibraryTab, .likedSongs)
+
+        player.expandLibrary(tab: .history)
+        XCTAssertTrue(player.isSettingsExpanded)
+        XCTAssertEqual(player.activeSettingsMode, .playlist)
+        XCTAssertEqual(player.activeLibraryTab, .history)
+    }
 }

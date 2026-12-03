@@ -63,6 +63,7 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
     let likeButton = ReactiveIconButton()
     let searchIconButton = ReactiveIconButton()
     let downloadButton = CircularProgressDownloadButton()
+    let libraryButton = ReactiveIconButton()
     let browserButton = ReactiveIconButton()
     let fullScreenButton = ReactiveIconButton()
     let topRightStack = NSStackView()
@@ -674,6 +675,13 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
         downloadButton.toolTip = L("Download Song", "Скачать трек")
         downloadButton.isHidden = true
 
+        setupIconButton(libraryButton, systemName: "music.note.list", toolTip: L("Library, Favorites & History", "Медиатека, Избранное и История"), action: #selector(libraryButtonTapped), pointSize: 11.2)
+        libraryButton.wantsLayer = true
+        libraryButton.layer?.cornerRadius = 12
+        libraryButton.layer?.cornerCurve = .continuous
+        libraryButton.layer?.borderWidth = 0.5
+        libraryButton.hoverScale = 1.10
+
         setupIconButton(fullScreenButton, systemName: "play.rectangle.fill", toolTip: L("Open YouTube Music", "Открыть YouTube Music"), action: #selector(fullScreenTapped), pointSize: 11.5)
         fullScreenButton.image = Self.makeCurvyYouTubeIcon()
         fullScreenButton.wantsLayer = true
@@ -696,6 +704,7 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
         repeatButton.contentTintColor = NSColor(white: 0.85, alpha: 1.0)
         likeButton.contentTintColor = NSColor(white: 0.85, alpha: 1.0)
         searchIconButton.contentTintColor = NSColor(white: 0.85, alpha: 1.0)
+        libraryButton.contentTintColor = NSColor(white: 0.85, alpha: 1.0)
         fullScreenButton.contentTintColor = NSColor(white: 0.85, alpha: 1.0)
         browserButton.contentTintColor = NSColor(white: 0.85, alpha: 1.0)
         
@@ -705,7 +714,7 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
         controlsStack.alignment = .centerY
         controlsStack.translatesAutoresizingMaskIntoConstraints = false
         
-        [addToPlaylistButton, repeatButton, previousButton, playPauseButton, nextButton, likeButton, searchIconButton, downloadButton, fullScreenButton, browserButton].forEach { btn in
+        [addToPlaylistButton, repeatButton, previousButton, playPauseButton, nextButton, likeButton, searchIconButton, downloadButton, libraryButton, fullScreenButton, browserButton].forEach { btn in
             btn.zeroAlignmentInsets = true
             btn.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
             btn.setContentHuggingPriority(.required, for: .horizontal)
@@ -721,6 +730,8 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
             nextButton.heightAnchor.constraint(equalToConstant: 26),
             searchIconButton.widthAnchor.constraint(equalToConstant: 26),
             searchIconButton.heightAnchor.constraint(equalToConstant: 26),
+            libraryButton.widthAnchor.constraint(equalToConstant: 24),
+            libraryButton.heightAnchor.constraint(equalToConstant: 24),
             fullScreenButton.widthAnchor.constraint(equalToConstant: 24),
             fullScreenButton.heightAnchor.constraint(equalToConstant: 24),
             browserButton.widthAnchor.constraint(equalToConstant: 24),
@@ -747,7 +758,7 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
             hqBadgeLabel.heightAnchor.constraint(equalToConstant: 16)
         ])
         
-        topRightStack.setViews([hqBadgeLabel, fullScreenButton, browserButton], in: .center)
+        topRightStack.setViews([hqBadgeLabel, libraryButton, fullScreenButton, browserButton], in: .center)
         topRightStack.orientation = .horizontal
         topRightStack.spacing = 6
         topRightStack.alignment = .centerY
@@ -1172,6 +1183,38 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
         addToPlaylistButton.animatePop()
         if isSettingsExpanded && activeSettingsMode == .playlist {
             collapseSettings()
+        } else {
+            expandAddToPlaylist()
+        }
+    }
+
+    @objc func libraryButtonTapped() {
+        libraryButton.animatePop()
+        if isSettingsExpanded && activeSettingsMode == .playlist {
+            collapseSettings()
+        } else {
+            expandAddToPlaylist()
+        }
+    }
+
+    @objc func openLikedSongsFromMenu() {
+        expandLibrary(tab: .likedSongs)
+    }
+
+    @objc func openHistoryFromMenu() {
+        expandLibrary(tab: .history)
+    }
+
+    @objc func openPlaylistsLibraryFromMenu() {
+        expandLibrary(tab: .playlists)
+    }
+
+    public func expandLibrary(tab: LibraryTab? = nil) {
+        if let tab = tab {
+            playlistDetailMode = nil
+            expandAddToPlaylist()
+            selectLibraryTab(tab)
+            updateAddToPlaylistButtonColor()
         } else {
             expandAddToPlaylist()
         }
@@ -1894,21 +1937,25 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
     }
 
     func updateAddToPlaylistButtonColor() {
+        let isLight = (PlayerDesign.current == .glassMode || (PlayerDesign.current == .liquidFluid && !SystemAppearanceHelper.isDarkSystemAppearance))
         if isSettingsExpanded && activeSettingsMode == .playlist {
-            let isLight = (PlayerDesign.current == .glassMode || (PlayerDesign.current == .liquidFluid && !SystemAppearanceHelper.isDarkSystemAppearance))
-            let isDark = (PlayerDesign.current == .darkMode)
-            addToPlaylistButton.contentTintColor = isLight ? NSColor.lightThemeSelector : (isDark ? NSColor.darkThemeSelector : NSColor(red: 0.0, green: 0.85, blue: 1.0, alpha: 1.0))
+            let activeColor = isLight ? NSColor.organumBronze : NSColor.organumGold
+            addToPlaylistButton.contentTintColor = activeColor
+            libraryButton.contentTintColor = activeColor
         } else {
+            let idleColor: NSColor
             switch PlayerDesign.current {
             case .glassMode:
-                addToPlaylistButton.contentTintColor = NSColor(red: 0.082, green: 0.082, blue: 0.082, alpha: 1.0)
+                idleColor = NSColor(red: 0.082, green: 0.082, blue: 0.082, alpha: 1.0)
             case .liquidFluid:
-                addToPlaylistButton.contentTintColor = SystemAppearanceHelper.controlButtonTint(for: .liquidFluid)
+                idleColor = SystemAppearanceHelper.controlButtonTint(for: .liquidFluid)
             case .adaptive:
-                addToPlaylistButton.contentTintColor = NSColor(white: 0.80, alpha: 1.0)
+                idleColor = NSColor(white: 0.80, alpha: 1.0)
             case .darkMode:
-                addToPlaylistButton.contentTintColor = NSColor(white: 0.85, alpha: 1.0)
+                idleColor = NSColor(white: 0.85, alpha: 1.0)
             }
+            addToPlaylistButton.contentTintColor = idleColor
+            libraryButton.contentTintColor = idleColor
         }
     }
 
@@ -1934,11 +1981,12 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
             let settingsFrame = convert(settingsContainerView.bounds, from: settingsContainerView)
             let buttonFrame = convert(browserButton.bounds, from: browserButton)
             let playlistButtonFrame = convert(addToPlaylistButton.bounds, from: addToPlaylistButton)
+            let libraryButtonFrame = convert(libraryButton.bounds, from: libraryButton)
             if settingsFrame.contains(location) {
                 super.mouseDown(with: event)
                 return
             }
-            if !buttonFrame.contains(location) && !playlistButtonFrame.contains(location) {
+            if !buttonFrame.contains(location) && !playlistButtonFrame.contains(location) && !libraryButtonFrame.contains(location) {
                 collapseSettings()
                 return
             }
@@ -2041,6 +2089,35 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
         guard !isSettingsExpanded else { return super.menu(for: event) }
         let menu = NSMenu(title: "Organum")
 
+        let likedItem = NSMenuItem(
+            title: L("Favorites (Liked Songs)", "Избранное (понравившиеся)"),
+            action: #selector(openLikedSongsFromMenu),
+            keyEquivalent: ""
+        )
+        likedItem.target = self
+        likedItem.image = NSImage(systemSymbolName: "heart.fill", accessibilityDescription: nil)
+        menu.addItem(likedItem)
+
+        let historyItem = NSMenuItem(
+            title: L("Listening History", "История прослушивания"),
+            action: #selector(openHistoryFromMenu),
+            keyEquivalent: ""
+        )
+        historyItem.target = self
+        historyItem.image = NSImage(systemSymbolName: "clock", accessibilityDescription: nil)
+        menu.addItem(historyItem)
+
+        let libraryItem = NSMenuItem(
+            title: L("Playlists & Queue", "Плейлисты и очередь"),
+            action: #selector(openPlaylistsLibraryFromMenu),
+            keyEquivalent: ""
+        )
+        libraryItem.target = self
+        libraryItem.image = NSImage(systemSymbolName: "music.note.list", accessibilityDescription: nil)
+        menu.addItem(libraryItem)
+
+        menu.addItem(NSMenuItem.separator())
+
         let playlistItem = NSMenuItem(
             title: L("Add to Playlist…", "Добавить в плейлист…"),
             action: #selector(addToPlaylistButtonTapped),
@@ -2080,7 +2157,7 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
         menu.addItem(fullItem)
 
         let prefsItem = NSMenuItem(
-            title: L("Player Settings & Library", "Настройки и медиатека"),
+            title: L("Player Settings", "Настройки плеера"),
             action: #selector(browserTapped),
             keyEquivalent: ""
         )
@@ -2103,6 +2180,7 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
         nextButton.toolTip = L("Next", "Следующий")
         likeButton.toolTip = L("Like Track", "Нравится")
         searchIconButton.toolTip = L("Search YouTube Music", "Поиск в YouTube Music")
+        libraryButton.toolTip = L("Library, Favorites & History", "Медиатека, Избранное и История")
         fullScreenButton.toolTip = L("Open YouTube Music", "Открыть YouTube Music")
         browserButton.toolTip = L("Player Settings & Options", "Настройки и опции плеера")
         artworkImageView.toolTip = L("Toggle Expanded Video & Artwork View", "Развернуть обложку / видео")

@@ -195,6 +195,7 @@ extension DynamicIslandPlayerView {
                 repeatButton.contentTintColor = (repeatMode != .off) ? NSColor.white : btnTint
                 likeButton.contentTintColor = isLiked ? NSColor.red : btnTint
                 searchIconButton.contentTintColor = btnTint
+                libraryButton.contentTintColor = btnTint
                 fullScreenButton.contentTintColor = btnTint
                 browserButton.contentTintColor = btnTint
 
@@ -223,6 +224,7 @@ extension DynamicIslandPlayerView {
                 repeatButton.contentTintColor = (repeatMode != .off) ? NSColor.white : darkBtnTint
                 likeButton.contentTintColor = isLiked ? NSColor.red : darkBtnTint
                 searchIconButton.contentTintColor = darkBtnTint
+                libraryButton.contentTintColor = darkBtnTint
                 fullScreenButton.contentTintColor = darkBtnTint
                 browserButton.contentTintColor = darkBtnTint
 
@@ -257,6 +259,7 @@ extension DynamicIslandPlayerView {
                 repeatButton.contentTintColor = (repeatMode != .off) ? pitchBlack : glassBtnTint
                 likeButton.contentTintColor = isLiked ? NSColor(red: 0.98, green: 0.25, blue: 0.35, alpha: 1.0) : glassBtnTint
                 searchIconButton.contentTintColor = glassBtnTint
+                libraryButton.contentTintColor = glassBtnTint
                 fullScreenButton.contentTintColor = glassBtnTint
                 browserButton.contentTintColor = glassBtnTint
 
@@ -338,6 +341,7 @@ extension DynamicIslandPlayerView {
                 repeatButton.contentTintColor = (repeatMode != .off) ? primaryColor : fluidBtnTint
                 likeButton.contentTintColor = isLiked ? NSColor(red: 1.0, green: 0.28, blue: 0.38, alpha: 1.0) : fluidBtnTint
                 searchIconButton.contentTintColor = fluidBtnTint
+                libraryButton.contentTintColor = fluidBtnTint
                 fullScreenButton.contentTintColor = fluidBtnTint
                 browserButton.contentTintColor = fluidBtnTint
 
@@ -370,7 +374,7 @@ extension DynamicIslandPlayerView {
 
             let pillBg = NSColor(white: 0.0, alpha: 0.065).cgColor
             let pillBorder = NSColor(white: 0.0, alpha: 0.14).cgColor
-            [fullScreenButton, browserButton].forEach { btn in
+            [libraryButton, fullScreenButton, browserButton].forEach { btn in
                 btn.layer?.backgroundColor = pillBg
                 btn.layer?.borderColor = pillBorder
             }
@@ -381,7 +385,7 @@ extension DynamicIslandPlayerView {
 
             let pillBg = NSColor(white: 1.0, alpha: 0.08).cgColor
             let pillBorder = NSColor.organumGold.withAlphaComponent(0.22).cgColor
-            [fullScreenButton, browserButton].forEach { btn in
+            [libraryButton, fullScreenButton, browserButton].forEach { btn in
                 btn.layer?.backgroundColor = pillBg
                 btn.layer?.borderColor = pillBorder
             }

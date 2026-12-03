@@ -571,6 +571,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Блокировка Apple Music: Выкл",
         "Enable Hardware Media Keys…": "Включить медиаклавиши…",
         "✓ Block Apple Music: Enabled": "✓ Блокировка Apple Music: Вкл",
+        "Favorites (Liked Songs)": "Избранное (понравившиеся)",
+        "Library, Favorites & History": "Медиатека, Избранное и История",
+        "Listening History": "История прослушивания",
+        "Player Settings": "Настройки плеера",
+        "Playlists & Queue": "Плейлисты и очередь",
     ]
 
     private static let ukTable: [String: String] = [
@@ -886,6 +891,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Блокування Apple Music: Вимк.",
         "Enable Hardware Media Keys…": "Увімкнути медіаклавіші…",
         "✓ Block Apple Music: Enabled": "✓ Блокування Apple Music: Увімк.",
+        "Favorites (Liked Songs)": "Вибране (вподобані)",
+        "Library, Favorites & History": "Медіатека, Вибране та Історія",
+        "Listening History": "Історія прослуховування",
+        "Player Settings": "Налаштування плеєра",
+        "Playlists & Queue": "Плейлисти та черга",
     ]
 
     private static let deTable: [String: String] = [
@@ -1201,6 +1211,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Apple Music blockieren: Aus",
         "Enable Hardware Media Keys…": "Medientasten aktivieren…",
         "✓ Block Apple Music: Enabled": "✓ Apple Music blockieren: Ein",
+        "Favorites (Liked Songs)": "Favoriten (Gefällt mir)",
+        "Library, Favorites & History": "Mediathek, Favoriten & Verlauf",
+        "Listening History": "Wiedergabeverlauf",
+        "Player Settings": "Player-Einstellungen",
+        "Playlists & Queue": "Playlists & Warteschlange",
     ]
 
     private static let frTable: [String: String] = [
@@ -1516,6 +1531,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Blocage Apple Music : Désactivé",
         "Enable Hardware Media Keys…": "Activer les touches multimédia…",
         "✓ Block Apple Music: Enabled": "✓ Blocage Apple Music : Activé",
+        "Favorites (Liked Songs)": "Favoris (Titres aimés)",
+        "Library, Favorites & History": "Bibliothèque, Favoris et Historique",
+        "Listening History": "Historique d'écoute",
+        "Player Settings": "Réglages du lecteur",
+        "Playlists & Queue": "Playlists et file d'attente",
     ]
 
     private static let esTable: [String: String] = [
@@ -1831,6 +1851,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Bloqueo de Apple Music: Desactivado",
         "Enable Hardware Media Keys…": "Activar teclas multimedia…",
         "✓ Block Apple Music: Enabled": "✓ Bloqueo de Apple Music: Activado",
+        "Favorites (Liked Songs)": "Favoritos (Me gusta)",
+        "Library, Favorites & History": "Biblioteca, Favoritos e Historial",
+        "Listening History": "Historial de reproducción",
+        "Player Settings": "Ajustes del reproductor",
+        "Playlists & Queue": "Listas y cola",
     ]
 
     private static let itTable: [String: String] = [
@@ -2146,6 +2171,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Blocco Apple Music: Disattivato",
         "Enable Hardware Media Keys…": "Attiva tasti multimediali…",
         "✓ Block Apple Music: Enabled": "✓ Blocco Apple Music: Attivato",
+        "Favorites (Liked Songs)": "Preferiti (Brani piaciuti)",
+        "Library, Favorites & History": "Libreria, Preferiti e Cronologia",
+        "Listening History": "Cronologia ascolti",
+        "Player Settings": "Impostazioni lettore",
+        "Playlists & Queue": "Playlist e coda",
     ]
 
     private static let ptTable: [String: String] = [
@@ -2461,6 +2491,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Bloqueio do Apple Music: Desativado",
         "Enable Hardware Media Keys…": "Ativar teclas de mídia…",
         "✓ Block Apple Music: Enabled": "✓ Bloqueio do Apple Music: Ativado",
+        "Favorites (Liked Songs)": "Favoritos (Músicas curtidas)",
+        "Library, Favorites & History": "Biblioteca, Favoritos e Histórico",
+        "Listening History": "Histórico de reprodução",
+        "Player Settings": "Configurações do player",
+        "Playlists & Queue": "Playlists e fila",
     ]
 
     private static let plTable: [String: String] = [
@@ -2776,6 +2811,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Blokada Apple Music: Wył.",
         "Enable Hardware Media Keys…": "Włącz klawisze multimedialne…",
         "✓ Block Apple Music: Enabled": "✓ Blokada Apple Music: Wł.",
+        "Favorites (Liked Songs)": "Ulubione (Polubione)",
+        "Library, Favorites & History": "Biblioteka, Ulubione i Historia",
+        "Listening History": "Historia odtwarzania",
+        "Player Settings": "Ustawienia odtwarzacza",
+        "Playlists & Queue": "Playlisty i kolejka",
     ]
 
     private static let nlTable: [String: String] = [
@@ -3091,6 +3131,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Apple Music blokkeren: Uit",
         "Enable Hardware Media Keys…": "Mediatoetsen inschakelen…",
         "✓ Block Apple Music: Enabled": "✓ Apple Music blokkeren: Aan",
+        "Favorites (Liked Songs)": "Favorieten (Gelikete nummers)",
+        "Library, Favorites & History": "Bibliotheek, Favorieten & Geschiedenis",
+        "Listening History": "Luistergeschiedenis",
+        "Player Settings": "Spelerinstellingen",
+        "Playlists & Queue": "Afspeellijsten & wachtrij",
     ]
 
     private static let trTable: [String: String] = [
@@ -3406,6 +3451,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Apple Music Engelleme: Kapalı",
         "Enable Hardware Media Keys…": "Medya Tuşlarını Etkinleştir…",
         "✓ Block Apple Music: Enabled": "✓ Apple Music Engelleme: Açık",
+        "Favorites (Liked Songs)": "Favoriler (Beğenilenler)",
+        "Library, Favorites & History": "Kitaplık, Favoriler ve Geçmiş",
+        "Listening History": "Dinleme Geçmişi",
+        "Player Settings": "Oynatıcı Ayarları",
+        "Playlists & Queue": "Çalma Listeleri ve Sıra",
     ]
 
     private static let jaTable: [String: String] = [
@@ -3721,6 +3771,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Apple Musicブロック：オフ",
         "Enable Hardware Media Keys…": "メディアキーを有効にする…",
         "✓ Block Apple Music: Enabled": "✓ Apple Musicブロック：オン",
+        "Favorites (Liked Songs)": "お気に入り（高く評価した曲）",
+        "Library, Favorites & History": "ライブラリ・お気に入り・履歴",
+        "Listening History": "再生履歴",
+        "Player Settings": "プレーヤー設定",
+        "Playlists & Queue": "プレイリストとキュー",
     ]
 
     private static let koTable: [String: String] = [
@@ -4036,6 +4091,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Apple Music 차단: 꺼짐",
         "Enable Hardware Media Keys…": "미디어 키 활성화…",
         "✓ Block Apple Music: Enabled": "✓ Apple Music 차단: 켜짐",
+        "Favorites (Liked Songs)": "즐겨찾기 (좋아요 표시한 음악)",
+        "Library, Favorites & History": "보관함, 즐겨찾기 및 기록",
+        "Listening History": "재생 기록",
+        "Player Settings": "플레이어 설정",
+        "Playlists & Queue": "재생목록 및 대기열",
     ]
 
     private static let zhHansTable: [String: String] = [
@@ -4351,6 +4411,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "屏蔽 Apple Music：已关闭",
         "Enable Hardware Media Keys…": "启用媒体按键…",
         "✓ Block Apple Music: Enabled": "✓ 屏蔽 Apple Music：已开启",
+        "Favorites (Liked Songs)": "收藏（喜欢的歌曲）",
+        "Library, Favorites & History": "资料库、收藏与历史",
+        "Listening History": "播放历史",
+        "Player Settings": "播放器设置",
+        "Playlists & Queue": "播放列表与队列",
     ]
 
     private static let arTable: [String: String] = [
@@ -4666,6 +4731,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "حظر Apple Music: معطل",
         "Enable Hardware Media Keys…": "تفعيل مفاتيح الوسائط…",
         "✓ Block Apple Music: Enabled": "✓ حظر Apple Music: مفعل",
+        "Favorites (Liked Songs)": "المفضلة (الأغاني المعجب بها)",
+        "Library, Favorites & History": "المكتبة والمفضلة والسجل",
+        "Listening History": "سجل الاستماع",
+        "Player Settings": "إعدادات المشغل",
+        "Playlists & Queue": "قوائم التشغيل وقائمة الانتظار",
     ]
 
     private static let hiTable: [String: String] = [
@@ -4981,6 +5051,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Apple Music ब्लॉक: बंद",
         "Enable Hardware Media Keys…": "मीडिया कुंजियाँ सक्षम करें…",
         "✓ Block Apple Music: Enabled": "✓ Apple Music ब्लॉक: चालू",
+        "Favorites (Liked Songs)": "पसंदीदा (लाइक किए गए गाने)",
+        "Library, Favorites & History": "लाइब्रेरी, पसंदीदा और इतिहास",
+        "Listening History": "सुनने का इतिहास",
+        "Player Settings": "प्लेयर सेटिंग्स",
+        "Playlists & Queue": "प्लेलिस्ट और कतार",
     ]
 
     private static let viTable: [String: String] = [
@@ -5296,6 +5371,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Chặn Apple Music: Tắt",
         "Enable Hardware Media Keys…": "Bật phím phương tiện…",
         "✓ Block Apple Music: Enabled": "✓ Chặn Apple Music: Bật",
+        "Favorites (Liked Songs)": "Yêu thích (Bài hát đã thích)",
+        "Library, Favorites & History": "Thư viện, Yêu thích & Lịch sử",
+        "Listening History": "Lịch sử nghe",
+        "Player Settings": "Cài đặt trình phát",
+        "Playlists & Queue": "Danh sách phát & Hàng chờ",
     ]
 
     private static let idTable: [String: String] = [
@@ -5611,6 +5691,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Blokir Apple Music: Nonaktif",
         "Enable Hardware Media Keys…": "Aktifkan Tombol Media…",
         "✓ Block Apple Music: Enabled": "✓ Blokir Apple Music: Aktif",
+        "Favorites (Liked Songs)": "Favorit (Lagu Disukai)",
+        "Library, Favorites & History": "Koleksi, Favorit & Riwayat",
+        "Listening History": "Riwayat Putar",
+        "Player Settings": "Pengaturan Pemutar",
+        "Playlists & Queue": "Playlist & Antrean",
     ]
 
     private static let svTable: [String: String] = [
@@ -5926,6 +6011,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Blockera Apple Music: Av",
         "Enable Hardware Media Keys…": "Aktivera mediatangenter…",
         "✓ Block Apple Music: Enabled": "✓ Blockera Apple Music: På",
+        "Favorites (Liked Songs)": "Favoriter (Gillade låtar)",
+        "Library, Favorites & History": "Bibliotek, Favoriter & Historik",
+        "Listening History": "Lyssningshistorik",
+        "Player Settings": "Spelarinställningar",
+        "Playlists & Queue": "Spellistor och kö",
     ]
 
     private static let csTable: [String: String] = [
@@ -6241,6 +6331,11 @@ public final class LocalizationManager {
         "Block Apple Music: Disabled": "Blokování Apple Music: Vypnuto",
         "Enable Hardware Media Keys…": "Povolit multimediální klávesy…",
         "✓ Block Apple Music: Enabled": "✓ Blokování Apple Music: Zapnuto",
+        "Favorites (Liked Songs)": "Oblíbené (To se mi líbí)",
+        "Library, Favorites & History": "Knihovna, Oblíbené a Historie",
+        "Listening History": "Historie přehrávání",
+        "Player Settings": "Nastavení přehrávače",
+        "Playlists & Queue": "Playlisty a fronta",
     ]
 
 }

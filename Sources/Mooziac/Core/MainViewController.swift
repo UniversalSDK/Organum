@@ -750,6 +750,22 @@ class MainViewController: NSViewController, DynamicIslandPlayerViewDelegate, Hea
         }
     }
 
+    func showMiniPlayerLibrary(tab: DynamicIslandPlayerView.LibraryTab) {
+        let apply = { [weak self] in
+            guard let self = self else { return }
+            self.prefersFullBrowser = false
+            if self.isBrowserMode {
+                self.setBrowserVisible(false)
+            }
+            self.dynamicIslandPlayer.expandLibrary(tab: tab)
+        }
+        if Thread.isMainThread {
+            apply()
+        } else {
+            DispatchQueue.main.async(execute: apply)
+        }
+    }
+
     func dynamicIslandDidTapOfflineLibrary() {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
