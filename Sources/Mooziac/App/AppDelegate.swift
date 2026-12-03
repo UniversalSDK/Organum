@@ -49,6 +49,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Initialize Trackpad Right-Edge Volume Control (0.01mm edge)
         EdgeVolumeEngine.shared.start()
 
+        // Suppress unintended Apple Music / iTunes launches & attach global F7/F8/F9 media keys immediately
+        AppleMusicBlocker.shared.startMonitoring()
+        GlobalHotKeyManager.shared.startMonitoring()
+
         // Start "Up Next" menu bar alerts (shown shortly before a song ends)
         UpNextAlertManager.shared.start()
 
@@ -157,6 +161,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        GlobalHotKeyManager.shared.stopMonitoring()
+        AppleMusicBlocker.shared.stopMonitoring()
         AnalyticsManager.shared.stopPlaybackObserving()
         backgroundMediaController.stopMonitoring()
         if let observer = signInObserver {

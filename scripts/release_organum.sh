@@ -16,15 +16,15 @@ APP_NAME="Organum"
 APP_BUNDLE="${APP_NAME}.app"
 EXECUTABLE_NAME="Organum"
 APP_BUNDLE_ID="app.mooziac.mac"
-APP_VERSION="1.4.0"
-APP_BUILD="40"
+APP_VERSION="1.4.1"
+APP_BUILD="41"
 APP_MIN_OS="13.0"
 APP_COPYRIGHT="© 2026 Alexey Egelskiy. MIT License (derived from Mooziac)."
 
-SIGN_IDENTITY_DEFAULT="${SIGN_IDENTITY_DEFAULT:-Developer ID Application: Oleksii Yehelskyi (QG9X3T2SAB)}"
-NOTARY_AUTH_KEY="${NOTARY_AUTH_KEY:-}"
-NOTARY_KEY_ID="${NOTARY_KEY_ID:-}"
-NOTARY_ISSUER_ID="${NOTARY_ISSUER_ID:-}"
+SIGN_IDENTITY_DEFAULT="Developer ID Application: Oleksii Yehelskyi (QG9X3T2SAB)"
+NOTARY_AUTH_KEY="${NOTARY_AUTH_KEY:-$HOME/.private_keys/AuthKey_X5SJQ3X247.p8}"
+NOTARY_KEY_ID="${NOTARY_KEY_ID:-X5SJQ3X247}"
+NOTARY_ISSUER_ID="${NOTARY_ISSUER_ID:-0635b165-8df6-4c3e-a41b-db9da323cbf1}"
 GA4_MEASUREMENT_ID="G-1GQK716KT2"
 
 ARCH_MODE="arm64"
@@ -102,6 +102,30 @@ resolve_ga4_secret() {
     fi
     if [ -f "$HOME/.config/organum/ga4_secret" ]; then
         tr -d '\r\n' < "$HOME/.config/organum/ga4_secret"
+        return 0
+    fi
+    local py_bin="$HOME/.gemini/antigravity/scratch/google-mcp/venv/bin/python"
+    local sa_json="$HOME/.config/claude-seo/service_account.json"
+    if [ -x "$py_bin" ] && [ -f "$sa_json" ]; then
+        "$py_bin" -c '
+import json, urllib.request
+from google.oauth2 import service_account
+from google.auth.transport.requests import Request
+creds = service_account.Credentials.from_service_account_file(
+    "'"$sa_json"'",
+    scopes=["https://www.googleapis.com/auth/analytics.edit"]
+)
+creds.refresh(Request())
+req = urllib.request.Request(
+    "https://analyticsadmin.googleapis.com/v1beta/properties/567074806/dataStreams/16472093431/measurementProtocolSecrets",
+    headers={"Authorization": f"Bearer {creds.token}"}
+)
+with urllib.request.urlopen(req, timeout=10) as resp:
+    data = json.loads(resp.read().decode())
+secrets = data.get("measurementProtocolSecrets", [])
+if secrets:
+    print(secrets[0].get("secretValue", ""), end="")
+' 2>/dev/null || true
         return 0
     fi
     return 0
@@ -399,12 +423,12 @@ if [ -n "$SIGN_IDENTITY" ]; then
     codesign --force --timestamp --sign "$SIGN_IDENTITY" "$FINAL_DMG"
 fi
 
-if [ "$SKIP_NOTARIZE" = false ] && [ -n "$SIGN_IDENTITY" ] && [ -n "$NOTARY_AUTH_KEY" ] && [ -n "$NOTARY_KEY_ID" ] && [ -n "$NOTARY_ISSUER_ID" ]; then
+if [ "$SKIP_NOTARIZE" = false ] && [ -n "$SIGN_IDENTITY" ]; then
     if [ ! -f "$NOTARY_AUTH_KEY" ]; then
         echo "Error: Notary AuthKey not found at $NOTARY_AUTH_KEY" >&2
         exit 1
     fi
-    echo "[6/8] Submitting Organum.dmg to Apple Notary Service..."
+    echo "[6/8] Submitting Organum.dmg to Apple Notary Service (Key $NOTARY_KEY_ID)..."
     xcrun notarytool submit "$FINAL_DMG" \
         --key "$NOTARY_AUTH_KEY" \
         --key-id "$NOTARY_KEY_ID" \
@@ -418,7 +442,7 @@ if [ "$SKIP_NOTARIZE" = false ] && [ -n "$SIGN_IDENTITY" ] && [ -n "$NOTARY_AUTH
     xcrun stapler validate "$TARGET_APP"
     spctl -a -t exec -vvv "$TARGET_APP" || true
 else
-    echo "[6/8] Skipping Apple Notarization (--skip-notarize, ad-hoc, or notary credentials unset)..."
+    echo "[6/8] Skipping Apple Notarization (--skip-notarize or ad-hoc)..."
 fi
 
 echo "[7/8] Creating Organum.zip & release metadata..."

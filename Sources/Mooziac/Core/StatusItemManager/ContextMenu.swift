@@ -349,6 +349,30 @@ extension StatusItemManager {
         )
         quickMenu.addItem(shortcutsRes.menuItem)
 
+        let blockMusicRes = makeCapsuleToggleMenuItem(
+            title: L("Block Apple Music"),
+            isOn: AppleMusicBlocker.shared.isEnabled,
+            onToggle: { enabled in
+                AppleMusicBlocker.shared.isEnabled = enabled
+                CenteredMenuBarLyricsWindowController.shared.showCustomTextOverlay(
+                    text: enabled
+                        ? L("✓ Block Apple Music: Enabled", "✓ Блокировка Apple Music: Вкл")
+                        : L("Block Apple Music: Disabled", "Блокировка Apple Music: Выкл")
+                )
+            }
+        )
+        quickMenu.addItem(blockMusicRes.menuItem)
+
+        if !GlobalHotKeyManager.shared.isAccessibilityGranted {
+            let axItem = NSMenuItem(
+                title: L("Enable Hardware Media Keys…", "Включить медиаклавиши…"),
+                action: #selector(requestMediaKeyAccessibilityFromMenu),
+                keyEquivalent: ""
+            )
+            axItem.target = self
+            quickMenu.addItem(axItem)
+        }
+
         let launchRes = makeCapsuleToggleMenuItem(
             title: L("Launch at Login"),
             isOn: LaunchAtLoginManager.isEnabled,
@@ -911,6 +935,25 @@ extension StatusItemManager {
         shortcutsItem.target = self
         menu.addItem(shortcutsItem)
 
+        let blockMusicItem = NSMenuItem(
+            title: L("Block Apple Music"),
+            action: #selector(toggleYouTubeBlockAppleMusicFromMenu(_:)),
+            keyEquivalent: ""
+        )
+        blockMusicItem.state = AppleMusicBlocker.shared.isEnabled ? .on : .off
+        blockMusicItem.target = self
+        menu.addItem(blockMusicItem)
+
+        if !GlobalHotKeyManager.shared.isAccessibilityGranted {
+            let axItem = NSMenuItem(
+                title: L("Enable Hardware Media Keys…", "Включить медиаклавиши…"),
+                action: #selector(requestMediaKeyAccessibilityFromMenu),
+                keyEquivalent: ""
+            )
+            axItem.target = self
+            menu.addItem(axItem)
+        }
+
         menu.addItem(NSMenuItem.separator())
 
         // Video Quality Submenu
@@ -1044,6 +1087,20 @@ extension StatusItemManager {
             ? L("✓ Global Shortcuts: Enabled", "✓ Глобальные клавиши: Вкл")
             : L("Global Shortcuts: Disabled", "Глобальные клавиши: Выкл")
         FloatingHUDWindowController.shared.showCustomTextOverlay(text: msg)
+    }
+
+    @objc private func toggleYouTubeBlockAppleMusicFromMenu(_ sender: NSMenuItem) {
+        let newState = !AppleMusicBlocker.shared.isEnabled
+        AppleMusicBlocker.shared.isEnabled = newState
+        sender.state = newState ? .on : .off
+        let msg = newState
+            ? L("✓ Block Apple Music: Enabled", "✓ Блокировка Apple Music: Вкл")
+            : L("Block Apple Music: Disabled", "Блокировка Apple Music: Выкл")
+        FloatingHUDWindowController.shared.showCustomTextOverlay(text: msg)
+    }
+
+    @objc private func requestMediaKeyAccessibilityFromMenu() {
+        GlobalHotKeyManager.shared.requestAccessibilityAccess()
     }
 
     private func makeMusicAudioQualitySubmenu() -> NSMenu {

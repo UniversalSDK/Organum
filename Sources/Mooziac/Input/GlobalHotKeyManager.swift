@@ -6,6 +6,27 @@ public final class GlobalHotKeyManager {
     public static let shared = GlobalHotKeyManager()
     
     public static let didChangeStateNotification = Notification.Name("GlobalHotKeyManagerDidChangeState")
+    public static let accessibilityStateDidChangeNotification = Notification.Name("GlobalHotKeyManagerAccessibilityDidChange")
+
+    struct MediaKeyActions {
+        var toggleMusicPlayPause: () -> Void
+        var musicNextTrack: () -> Void
+        var musicPreviousTrack: () -> Void
+        var musicStartHoldSeek: (Bool) -> Void
+        var musicStopHoldSeek: () -> Void
+        var videoTogglePlayPause: () -> Void
+        var videoSeekBy: (Double) -> Void
+
+        static let live = MediaKeyActions(
+            toggleMusicPlayPause: { NowPlayingManager.shared.togglePlayPause() },
+            musicNextTrack: { NowPlayingManager.shared.nextTrack() },
+            musicPreviousTrack: { NowPlayingManager.shared.previousTrack() },
+            musicStartHoldSeek: { forward in NowPlayingManager.shared.startHoldSeek(forward: forward) },
+            musicStopHoldSeek: { NowPlayingManager.shared.stopHoldSeek() },
+            videoTogglePlayPause: { VideoPlayerCoordinator.shared.togglePlayPause() },
+            videoSeekBy: { seconds in VideoPlayerCoordinator.shared.seekBy(seconds: seconds) }
+        )
+    }
     
     private var eventMonitor: Any?
     private var localMonitor: Any?
@@ -13,6 +34,10 @@ public final class GlobalHotKeyManager {
     private var localSystemMonitor: Any?
     private var mediaKeyEventTap: CFMachPort?
     private var mediaKeyRunLoopSource: CFRunLoopSource?
+    private var accessibilityPollTimer: Timer?
+    private var accessibilityRetryTimer: Timer?
+    private var accessibilityRetryCount: Int = 0
+    private var didBecomeActiveObserver: NSObjectProtocol?
     private var hotKeyRefs: [EventHotKeyRef?] = []
     private var eventHandler: EventHandlerRef?
     private var activeCarbonHoldTimer: Timer?
@@ -280,6 +305,81 @@ public final class GlobalHotKeyManager {
         }
     }
     
+    public var isAccessibilityGranted: Bool {
+        AXIsProcessTrusted()
+    }
+
+    public func requestAccessibilityAccess() {
+        let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        let options = [promptKey: true] as CFDictionary
+        let trusted = AXIsProcessTrustedWithOptions(options)
+        if trusted {
+            stopAccessibilityTimers()
+            registerHardwareMediaKeyMonitor()
+            NotificationCenter.default.post(name: Self.accessibilityStateDidChangeNotification, object: nil)
+            return
+        }
+
+        accessibilityPollTimer?.invalidate()
+        accessibilityRetryCount = 0
+        accessibilityPollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] timer in
+            guard let self = self else {
+                timer.invalidate()
+                return
+            }
+            self.accessibilityRetryCount += 1
+            if AXIsProcessTrusted() {
+                self.stopAccessibilityTimers()
+                self.registerHardwareMediaKeyMonitor()
+                NotificationCenter.default.post(name: Self.accessibilityStateDidChangeNotification, object: nil)
+            } else if self.accessibilityRetryCount >= 60 {
+                timer.invalidate()
+                self.accessibilityPollTimer = nil
+            }
+        }
+    }
+
+    private func stopAccessibilityTimers() {
+        accessibilityPollTimer?.invalidate()
+        accessibilityPollTimer = nil
+        accessibilityRetryTimer?.invalidate()
+        accessibilityRetryTimer = nil
+        accessibilityRetryCount = 0
+    }
+
+    private func schedulePassiveAccessibilityRetry() {
+        if didBecomeActiveObserver == nil {
+            didBecomeActiveObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self = self, self.isEnabled, self.mediaKeyEventTap == nil, AXIsProcessTrusted() else { return }
+                self.stopAccessibilityTimers()
+                self.registerHardwareMediaKeyMonitor()
+                NotificationCenter.default.post(name: Self.accessibilityStateDidChangeNotification, object: nil)
+            }
+        }
+
+        guard accessibilityRetryTimer == nil else { return }
+        accessibilityRetryTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] timer in
+            guard let self = self, self.isEnabled else {
+                timer.invalidate()
+                self?.accessibilityRetryTimer = nil
+                return
+            }
+            guard self.mediaKeyEventTap == nil else {
+                self.stopAccessibilityTimers()
+                return
+            }
+            if AXIsProcessTrusted() {
+                self.stopAccessibilityTimers()
+                self.registerHardwareMediaKeyMonitor()
+                NotificationCenter.default.post(name: Self.accessibilityStateDidChangeNotification, object: nil)
+            }
+        }
+    }
+
     private func registerHardwareMediaKeyMonitor() {
         if localSystemMonitor == nil {
             localSystemMonitor = NSEvent.addLocalMonitorForEvents(matching: .systemDefined) { [weak self] event in
@@ -289,7 +389,11 @@ public final class GlobalHotKeyManager {
                 return event
             }
         }
-        guard mediaKeyEventTap == nil, AXIsProcessTrusted() else { return }
+        guard mediaKeyEventTap == nil else { return }
+        guard AXIsProcessTrusted() else {
+            schedulePassiveAccessibilityRetry()
+            return
+        }
         let mask = CGEventMask(1 << 14) // NX_SYSDEFINED
         let callback: CGEventTapCallBack = { _, type, cgEvent, refcon in
             guard let refcon = refcon else { return Unmanaged.passUnretained(cgEvent) }
@@ -319,6 +423,7 @@ public final class GlobalHotKeyManager {
             CGEvent.tapEnable(tap: tap, enable: true)
             self.mediaKeyEventTap = tap
             self.mediaKeyRunLoopSource = source
+            stopAccessibilityTimers()
         }
     }
 
@@ -326,49 +431,103 @@ public final class GlobalHotKeyManager {
     private func handleSystemMediaEvent(_ event: NSEvent) -> Bool {
         guard isEnabled,
               event.type == .systemDefined,
-              event.subtype.rawValue == 8,
-              StatusItemManager.shared?.currentMode != .youtube else {
+              event.subtype.rawValue == 8 else {
             return false
         }
         let data1 = event.data1
         let keyCode = Int((data1 & 0xFFFF0000) >> 16)
         let keyFlags = data1 & 0x0000FFFF
         let keyState = (keyFlags & 0xFF00) >> 8
-        let isDown = (keyState == 0x0A)
-        let isUp = (keyState == 0x0B)
         let isRepeat = (keyFlags & 0x1) != 0
+        let isYouTubeMode = (StatusItemManager.shared?.currentMode == .youtube) || GestureMappingManager.shared.isYouTubeMode
 
-        // 17 = NX_KEYTYPE_NEXT, 18 = NX_KEYTYPE_PREVIOUS, 19 = NX_KEYTYPE_FAST, 20 = NX_KEYTYPE_REWIND
-        guard keyCode == 17 || keyCode == 18 || keyCode == 19 || keyCode == 20 else {
+        return processMediaKey(
+            keyCode: keyCode,
+            keyState: keyState,
+            isRepeat: isRepeat,
+            isYouTubeMode: isYouTubeMode
+        )
+    }
+
+    /// Processes a macOS `NX_SYSDEFINED` media key event (keyDown = `0x0A`, keyUp = `0x0B`).
+    /// Swallows the full keyDown/keyUp lifecycle for supported media keys (`16...20`) so
+    /// macOS `rcd` never forwards Play/Skip/Seek events to Apple Music.
+    @discardableResult
+    func processMediaKey(
+        keyCode: Int,
+        keyState: Int,
+        isRepeat: Bool,
+        isYouTubeMode: Bool,
+        actions: MediaKeyActions = .live
+    ) -> Bool {
+        guard isEnabled else { return false }
+
+        // 16 = NX_KEYTYPE_PLAY, 17 = NX_KEYTYPE_NEXT, 18 = NX_KEYTYPE_PREVIOUS,
+        // 19 = NX_KEYTYPE_FAST, 20 = NX_KEYTYPE_REWIND
+        guard (16...20).contains(keyCode) else {
             return false
         }
 
-        DispatchQueue.main.async { [weak self] in
+        let isDown = (keyState == 0x0A)
+        let isUp = (keyState == 0x0B)
+        guard isDown || isUp else {
+            return true
+        }
+
+        let perform = { [weak self] in
             guard let self = self else { return }
+
+            if keyCode == 16 {
+                if isDown && !isRepeat {
+                    if isYouTubeMode {
+                        actions.videoTogglePlayPause()
+                    } else {
+                        actions.toggleMusicPlayPause()
+                    }
+                }
+                return
+            }
+
             if keyCode == 19 || keyCode == 20 {
                 let forward = (keyCode == 19)
                 if isDown && !isRepeat {
                     self.activeMediaKeyCode = keyCode
                     self.didTriggerMediaKeyHoldSeek = true
-                    NowPlayingManager.shared.startHoldSeek(forward: forward)
+                    if isYouTubeMode {
+                        actions.videoSeekBy(forward ? 10.0 : -10.0)
+                    } else {
+                        actions.musicStartHoldSeek(forward)
+                    }
                 } else if isUp {
                     self.activeMediaKeyHoldTimer?.invalidate()
                     self.activeMediaKeyHoldTimer = nil
                     self.activeMediaKeyCode = nil
                     self.didTriggerMediaKeyHoldSeek = false
-                    NowPlayingManager.shared.stopHoldSeek()
+                    if !isYouTubeMode {
+                        actions.musicStopHoldSeek()
+                    }
                 }
                 return
             }
 
             let forward = (keyCode == 17)
+            if isYouTubeMode {
+                if isDown {
+                    self.activeMediaKeyCode = keyCode
+                    actions.videoSeekBy(forward ? 10.0 : -10.0)
+                } else if isUp && self.activeMediaKeyCode == keyCode {
+                    self.activeMediaKeyCode = nil
+                }
+                return
+            }
+
             if isDown {
                 if isRepeat {
                     if self.activeMediaKeyCode == keyCode && !self.didTriggerMediaKeyHoldSeek {
                         self.activeMediaKeyHoldTimer?.invalidate()
                         self.activeMediaKeyHoldTimer = nil
                         self.didTriggerMediaKeyHoldSeek = true
-                        NowPlayingManager.shared.startHoldSeek(forward: forward)
+                        actions.musicStartHoldSeek(forward)
                     }
                     return
                 }
@@ -378,7 +537,7 @@ public final class GlobalHotKeyManager {
                 self.activeMediaKeyHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.34, repeats: false) { [weak self] _ in
                     guard let self = self, self.activeMediaKeyCode == keyCode else { return }
                     self.didTriggerMediaKeyHoldSeek = true
-                    NowPlayingManager.shared.startHoldSeek(forward: forward)
+                    actions.musicStartHoldSeek(forward)
                 }
             } else if isUp, self.activeMediaKeyCode == keyCode {
                 self.activeMediaKeyHoldTimer?.invalidate()
@@ -386,20 +545,29 @@ public final class GlobalHotKeyManager {
                 self.activeMediaKeyCode = nil
                 if self.didTriggerMediaKeyHoldSeek {
                     self.didTriggerMediaKeyHoldSeek = false
-                    NowPlayingManager.shared.stopHoldSeek()
+                    actions.musicStopHoldSeek()
+                } else if forward {
+                    actions.musicNextTrack()
                 } else {
-                    if forward {
-                        NowPlayingManager.shared.nextTrack()
-                    } else {
-                        NowPlayingManager.shared.previousTrack()
-                    }
+                    actions.musicPreviousTrack()
                 }
             }
+        }
+
+        if Thread.isMainThread {
+            perform()
+        } else {
+            DispatchQueue.main.async(execute: perform)
         }
         return true
     }
 
     public func stopMonitoring() {
+        stopAccessibilityTimers()
+        if let observer = didBecomeActiveObserver {
+            NotificationCenter.default.removeObserver(observer)
+            didBecomeActiveObserver = nil
+        }
         activeCarbonHoldTimer?.invalidate()
         activeCarbonHoldTimer = nil
         activeCarbonHotKeyID = nil

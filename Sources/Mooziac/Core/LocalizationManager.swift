@@ -567,6 +567,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Доступно новое обновление!",
         "🟢 Connection restored! Reloading...": "🟢 Соединение восстановлено! Перезагрузка...",
         "🟢 Reconnected!": "🟢 Подключение восстановлено!",
+        "Block Apple Music": "Блокировать Apple Music",
+        "Block Apple Music: Disabled": "Блокировка Apple Music: Выкл",
+        "Enable Hardware Media Keys…": "Включить медиаклавиши…",
+        "✓ Block Apple Music: Enabled": "✓ Блокировка Apple Music: Вкл",
     ]
 
     private static let ukTable: [String: String] = [
@@ -878,6 +882,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Доступне нове оновлення!",
         "🟢 Connection restored! Reloading...": "🟢 З'єднання відновлено! Перезавантаження...",
         "🟢 Reconnected!": "🟢 Підключення відновлено!",
+        "Block Apple Music": "Блокувати Apple Music",
+        "Block Apple Music: Disabled": "Блокування Apple Music: Вимк.",
+        "Enable Hardware Media Keys…": "Увімкнути медіаклавіші…",
+        "✓ Block Apple Music: Enabled": "✓ Блокування Apple Music: Увімк.",
     ]
 
     private static let deTable: [String: String] = [
@@ -1189,6 +1197,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Neues Update verfügbar!",
         "🟢 Connection restored! Reloading...": "🟢 Verbindung wiederhergestellt! Neu laden...",
         "🟢 Reconnected!": "🟢 Wieder verbunden!",
+        "Block Apple Music": "Apple Music blockieren",
+        "Block Apple Music: Disabled": "Apple Music blockieren: Aus",
+        "Enable Hardware Media Keys…": "Medientasten aktivieren…",
+        "✓ Block Apple Music: Enabled": "✓ Apple Music blockieren: Ein",
     ]
 
     private static let frTable: [String: String] = [
@@ -1500,6 +1512,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Nouvelle mise à jour disponible !",
         "🟢 Connection restored! Reloading...": "🟢 Connexion rétablie ! Rechargement...",
         "🟢 Reconnected!": "🟢 Reconnecté !",
+        "Block Apple Music": "Bloquer Apple Music",
+        "Block Apple Music: Disabled": "Blocage Apple Music : Désactivé",
+        "Enable Hardware Media Keys…": "Activer les touches multimédia…",
+        "✓ Block Apple Music: Enabled": "✓ Blocage Apple Music : Activé",
     ]
 
     private static let esTable: [String: String] = [
@@ -1811,6 +1827,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 ¡Nueva actualización disponible!",
         "🟢 Connection restored! Reloading...": "🟢 ¡Conexión restablecida! Recargando...",
         "🟢 Reconnected!": "🟢 ¡Reconectado!",
+        "Block Apple Music": "Bloquear Apple Music",
+        "Block Apple Music: Disabled": "Bloqueo de Apple Music: Desactivado",
+        "Enable Hardware Media Keys…": "Activar teclas multimedia…",
+        "✓ Block Apple Music: Enabled": "✓ Bloqueo de Apple Music: Activado",
     ]
 
     private static let itTable: [String: String] = [
@@ -2122,6 +2142,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Nuovo aggiornamento disponibile!",
         "🟢 Connection restored! Reloading...": "🟢 Connessione ripristinata! Ricaricamento...",
         "🟢 Reconnected!": "🟢 Riconnesso!",
+        "Block Apple Music": "Blocca Apple Music",
+        "Block Apple Music: Disabled": "Blocco Apple Music: Disattivato",
+        "Enable Hardware Media Keys…": "Attiva tasti multimediali…",
+        "✓ Block Apple Music: Enabled": "✓ Blocco Apple Music: Attivato",
     ]
 
     private static let ptTable: [String: String] = [
@@ -2433,6 +2457,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Nova atualização disponível!",
         "🟢 Connection restored! Reloading...": "🟢 Conexão restaurada! Recarregando...",
         "🟢 Reconnected!": "🟢 Reconectado!",
+        "Block Apple Music": "Bloquear Apple Music",
+        "Block Apple Music: Disabled": "Bloqueio do Apple Music: Desativado",
+        "Enable Hardware Media Keys…": "Ativar teclas de mídia…",
+        "✓ Block Apple Music: Enabled": "✓ Bloqueio do Apple Music: Ativado",
     ]
 
     private static let plTable: [String: String] = [
@@ -2744,6 +2772,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Dostępna nowa aktualizacja!",
         "🟢 Connection restored! Reloading...": "🟢 Połączenie przywrócone! Przeładowywanie...",
         "🟢 Reconnected!": "🟢 Połączono ponownie!",
+        "Block Apple Music": "Blokuj Apple Music",
+        "Block Apple Music: Disabled": "Blokada Apple Music: Wył.",
+        "Enable Hardware Media Keys…": "Włącz klawisze multimedialne…",
+        "✓ Block Apple Music: Enabled": "✓ Blokada Apple Music: Wł.",
     ]
 
     private static let nlTable: [String: String] = [
@@ -3055,6 +3087,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Nieuwe update beschikbaar!",
         "🟢 Connection restored! Reloading...": "🟢 Verbinding hersteld! Opnieuw laden...",
         "🟢 Reconnected!": "🟢 Opnieuw verbonden!",
+        "Block Apple Music": "Apple Music blokkeren",
+        "Block Apple Music: Disabled": "Apple Music blokkeren: Uit",
+        "Enable Hardware Media Keys…": "Mediatoetsen inschakelen…",
+        "✓ Block Apple Music: Enabled": "✓ Apple Music blokkeren: Aan",
     ]
 
     private static let trTable: [String: String] = [
@@ -3366,6 +3402,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Yeni Güncelleme Mevcut!",
         "🟢 Connection restored! Reloading...": "🟢 Bağlantı yeniden kuruldu! Yeniden yükleniyor...",
         "🟢 Reconnected!": "🟢 Yeniden bağlandı!",
+        "Block Apple Music": "Apple Music'i Engelle",
+        "Block Apple Music: Disabled": "Apple Music Engelleme: Kapalı",
+        "Enable Hardware Media Keys…": "Medya Tuşlarını Etkinleştir…",
+        "✓ Block Apple Music: Enabled": "✓ Apple Music Engelleme: Açık",
     ]
 
     private static let jaTable: [String: String] = [
@@ -3677,6 +3717,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 新しいアップデートが利用可能です！",
         "🟢 Connection restored! Reloading...": "🟢 接続が回復しました！再読み込み中...",
         "🟢 Reconnected!": "🟢 再接続しました！",
+        "Block Apple Music": "Apple Musicをブロック",
+        "Block Apple Music: Disabled": "Apple Musicブロック：オフ",
+        "Enable Hardware Media Keys…": "メディアキーを有効にする…",
+        "✓ Block Apple Music: Enabled": "✓ Apple Musicブロック：オン",
     ]
 
     private static let koTable: [String: String] = [
@@ -3988,6 +4032,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 새 업데이트가 있습니다!",
         "🟢 Connection restored! Reloading...": "🟢 연결이 복구되었습니다! 다시 불러오는 중...",
         "🟢 Reconnected!": "🟢 다시 연결되었습니다!",
+        "Block Apple Music": "Apple Music 차단",
+        "Block Apple Music: Disabled": "Apple Music 차단: 꺼짐",
+        "Enable Hardware Media Keys…": "미디어 키 활성화…",
+        "✓ Block Apple Music: Enabled": "✓ Apple Music 차단: 켜짐",
     ]
 
     private static let zhHansTable: [String: String] = [
@@ -4299,6 +4347,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 发现新版本！",
         "🟢 Connection restored! Reloading...": "🟢 连接已恢复！正在重新加载...",
         "🟢 Reconnected!": "🟢 已重新连接！",
+        "Block Apple Music": "屏蔽 Apple Music",
+        "Block Apple Music: Disabled": "屏蔽 Apple Music：已关闭",
+        "Enable Hardware Media Keys…": "启用媒体按键…",
+        "✓ Block Apple Music: Enabled": "✓ 屏蔽 Apple Music：已开启",
     ]
 
     private static let arTable: [String: String] = [
@@ -4610,6 +4662,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 يتوفر تحديث جديد!",
         "🟢 Connection restored! Reloading...": "🟢 تمت استعادة الاتصال! جارٍ إعادة التحميل...",
         "🟢 Reconnected!": "🟢 تمت إعادة الاتصال!",
+        "Block Apple Music": "حظر Apple Music",
+        "Block Apple Music: Disabled": "حظر Apple Music: معطل",
+        "Enable Hardware Media Keys…": "تفعيل مفاتيح الوسائط…",
+        "✓ Block Apple Music: Enabled": "✓ حظر Apple Music: مفعل",
     ]
 
     private static let hiTable: [String: String] = [
@@ -4921,6 +4977,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 नया अपडेट उपलब्ध है!",
         "🟢 Connection restored! Reloading...": "🟢 कनेक्शन बहाल! रीलोड हो रहा है...",
         "🟢 Reconnected!": "🟢 पुनः कनेक्ट हो गया!",
+        "Block Apple Music": "Apple Music ब्लॉक करें",
+        "Block Apple Music: Disabled": "Apple Music ब्लॉक: बंद",
+        "Enable Hardware Media Keys…": "मीडिया कुंजियाँ सक्षम करें…",
+        "✓ Block Apple Music: Enabled": "✓ Apple Music ब्लॉक: चालू",
     ]
 
     private static let viTable: [String: String] = [
@@ -5232,6 +5292,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Đã có bản cập nhật mới!",
         "🟢 Connection restored! Reloading...": "🟢 Đã khôi phục kết nối! Đang tải lại...",
         "🟢 Reconnected!": "🟢 Đã kết nối lại!",
+        "Block Apple Music": "Chặn Apple Music",
+        "Block Apple Music: Disabled": "Chặn Apple Music: Tắt",
+        "Enable Hardware Media Keys…": "Bật phím phương tiện…",
+        "✓ Block Apple Music: Enabled": "✓ Chặn Apple Music: Bật",
     ]
 
     private static let idTable: [String: String] = [
@@ -5543,6 +5607,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Pembaruan Baru Tersedia!",
         "🟢 Connection restored! Reloading...": "🟢 Koneksi pulih! Memuat ulang...",
         "🟢 Reconnected!": "🟢 Terhubung kembali!",
+        "Block Apple Music": "Blokir Apple Music",
+        "Block Apple Music: Disabled": "Blokir Apple Music: Nonaktif",
+        "Enable Hardware Media Keys…": "Aktifkan Tombol Media…",
+        "✓ Block Apple Music: Enabled": "✓ Blokir Apple Music: Aktif",
     ]
 
     private static let svTable: [String: String] = [
@@ -5854,6 +5922,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Ny uppdatering tillgänglig!",
         "🟢 Connection restored! Reloading...": "🟢 Anslutningen återställd! Laddar om...",
         "🟢 Reconnected!": "🟢 Återansluten!",
+        "Block Apple Music": "Blockera Apple Music",
+        "Block Apple Music: Disabled": "Blockera Apple Music: Av",
+        "Enable Hardware Media Keys…": "Aktivera mediatangenter…",
+        "✓ Block Apple Music: Enabled": "✓ Blockera Apple Music: På",
     ]
 
     private static let csTable: [String: String] = [
@@ -6165,6 +6237,10 @@ public final class LocalizationManager {
         "🎉 New Update Available!": "🎉 Je k dispozici nová aktualizace!",
         "🟢 Connection restored! Reloading...": "🟢 Připojení obnoveno! Načítání...",
         "🟢 Reconnected!": "🟢 Znovu připojeno!",
+        "Block Apple Music": "Blokovat Apple Music",
+        "Block Apple Music: Disabled": "Blokování Apple Music: Vypnuto",
+        "Enable Hardware Media Keys…": "Povolit multimediální klávesy…",
+        "✓ Block Apple Music: Enabled": "✓ Blokování Apple Music: Zapnuto",
     ]
 
 }
