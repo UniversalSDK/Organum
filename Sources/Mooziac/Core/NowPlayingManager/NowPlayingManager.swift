@@ -1,0 +1,575 @@
+import AppKit
+import WebKit
+import MediaPlayer
+
+class NowPlayingManager: NSObject, WKScriptMessageHandler {
+    static let shared = NowPlayingManager()
+    
+    var currentState = PlaybackState()
+    var engineMode: PlaybackEngineMode = .online
+    var repeatMode: RepeatMode = .off
+    var isShuffleActive: Bool = false
+    var observers: [(PlaybackState) -> Void] = []
+    
+    var lastSavedTitle = ""
+    var lastSavedArtist = ""
+    var lastIsPlayingState = false
+    var lastNowPlayingTrackKey = ""
+    var lastTrackEndedTriggerTime: TimeInterval = 0
+    var holdSeekTimer: Timer?
+    var cachedSystemArtworkURL: String = ""
+    var cachedSystemArtworkImage: NSImage?
+    var lastSystemNowPlayingSyncedTime: Double = -10.0
+    var lastSystemNowPlayingSyncTimestamp: TimeInterval = 0
+    
+    var isSystemSleeping = false
+    var isScreenLocked = false
+    var lastWakeUnlockTimestamp: TimeInterval = 0
+    public var isPreventAutoplayOnWakeEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: "YTM_preventAutoplayOnWake") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "YTM_preventAutoplayOnWake") }
+    }
+    let domHealthMonitor = DOMHealthMonitor()
+    let notificationManager = TrackNotificationManager()
+
+    var lastUserLikeToggleTime: TimeInterval = 0
+    var lastUserToggledVideoId: String = ""
+    var lastUserDesiredLiked: Bool = false
+
+    /// True while an editable element (input/textarea/contenteditable) inside the
+    /// YouTube Music WKWebView currently has keyboard focus. Kept in sync via a
+    /// focusin/focusout listener injected into the page (see ObserverBridge.swift).
+    /// Native keyDown interception (Space -> Play/Pause, etc.) must treat this the
+    /// same as focus being on a native NSTextField/NSSearchField, since AppKit's
+    /// firstResponder reports the WKWebView itself, not the DOM element inside it.
+    var isWebTextFieldFocused: Bool = false
+
+    public func playOfflineTrack(_ track: LocalTrack, in queue: [LocalTrack] = []) {
+        engineMode = .offline
+        // Pause online WebKit playback cleanly and immediately
+        evaluateJS("""
+        (function() {
+            try {
+                var v = document.querySelector('video');
+                if (v) { v.pause(); }
+                var p = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
+                if (p && typeof p.pauseVideo === 'function') { p.pauseVideo(); }
+            } catch(e) {}
+        })();
+        """)
+        NativeAudioPlayer.shared.play(track: track, in: queue)
+        NotificationCenter.default.post(name: NSNotification.Name("Mooziac_EngineModeChanged"), object: nil, userInfo: ["mode": engineMode.rawValue])
+    }
+
+    public func switchToOnlineMode() {
+        if engineMode == .offline {
+            NativeAudioPlayer.shared.pause()
+            engineMode = .online
+            NotificationCenter.default.post(name: NSNotification.Name("Mooziac_EngineModeChanged"), object: nil, userInfo: ["mode": engineMode.rawValue])
+        }
+    }
+
+    override init() {
+        super.init()
+        UserDefaults.standard.removeObject(forKey: "YTM_likedTrackKeysSet")
+        UserDefaults.standard.removeObject(forKey: "YTM_lastIsLiked")
+        setupSleepObservers()
+        setupNetworkObserver()
+        setupRemoteCommands()
+        domHealthMonitor.startMonitoring()
+    }
+
+    func setupNetworkObserver() {
+        NotificationCenter.default.addObserver(forName: NetworkMonitor.statusChangedNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self = self else { return }
+            if !NetworkMonitor.shared.isReachable {
+                // If WebKit is actively playing an online song, do not interrupt it or overwrite metadata.
+                // WebKit buffers audio ahead and will continue smoothly through brief connection glitches.
+                if self.engineMode == .online && self.currentState.isPlaying {
+                    Log.playback.debug("Network hiccup detected while online track is playing. Preserving playback")
+                    return
+                }
+                Log.playback.info("Network went OFFLINE: switching to offline engine mode")
+                self.engineMode = .offline
+                if NativeAudioPlayer.shared.currentTrack == nil && !LocalLibraryManager.shared.allTracks.isEmpty {
+                    NativeAudioPlayer.shared.primeLastOrFirstTrack()
+                }
+            } else {
+                // Network restored: if no offline audio is actively playing, restore online engine mode
+                if self.engineMode == .offline && !NativeAudioPlayer.shared.isPlaying {
+                    Log.playback.info("Network restored and offline audio idle. Restoring online engine mode")
+                    self.engineMode = .online
+                    NotificationCenter.default.post(name: NSNotification.Name("Mooziac_EngineModeChanged"), object: nil, userInfo: ["mode": self.engineMode.rawValue])
+                }
+            }
+        }
+    }
+    
+    func setupSleepObservers() {
+        let wnc = NSWorkspace.shared.notificationCenter
+        wnc.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self = self else { return }
+            Log.playback.info("System will sleep (lid closed / sleep) - pausing playback")
+            self.pauseForSleep()
+            self.isSystemSleeping = true
+        }
+        wnc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self = self else { return }
+            Log.playback.info("System did wake (lid opened / wake) - maintaining paused state")
+            self.isSystemSleeping = false
+            self.lastWakeUnlockTimestamp = Date().timeIntervalSince1970
+            if self.isPreventAutoplayOnWakeEnabled {
+                self.enforcePausedStateOnWake()
+            }
+        }
+
+        let dnc = DistributedNotificationCenter.default()
+        dnc.addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+            guard let self = self else { return }
+            self.isScreenLocked = true
+            if self.isPreventAutoplayOnWakeEnabled && self.currentState.isPlaying {
+                Log.playback.info("Screen locked with wake protection enabled - pausing playback")
+                self.pause()
+            }
+        }
+        dnc.addObserver(forName: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            guard let self = self else { return }
+            self.isScreenLocked = false
+            self.lastWakeUnlockTimestamp = Date().timeIntervalSince1970
+            if self.isPreventAutoplayOnWakeEnabled {
+                Log.playback.info("Screen unlocked - enforcing paused state to prevent idle autoplay")
+                self.enforcePausedStateOnWake()
+            }
+        }
+    }
+    
+    func attach(to webView: WKWebView) {
+        setupInWebView(webView.configuration.userContentController)
+    }
+    
+    // MARK: - WebContent crash recovery support
+    
+    // Suppresses messages from the dying WebContent process and re-registers the
+    // message bridge so the freshly restored WebContent instance drives state.
+    func handleWebContentTermination() {
+        Log.web.error("WebContent terminated - suppressing stale callbacks and re-wiring bridge")
+        isRestoringAfterTermination = true
+        DispatchQueue.main.async {
+            guard let mainVC = StatusItemManager.shared?.mainViewController else { return }
+            self.setupInWebView(mainVC.webViewContainer.webView.configuration.userContentController)
+        }
+    }
+    
+    // Re-enables state updates once the restored page has finished loading.
+    func markTerminationRecoveryComplete() {
+        Log.web.info("Recovery complete - re-enabling player state updates")
+        isRestoringAfterTermination = false
+    }
+    
+
+    var currentVideoId = ""
+    var lastTrackChangeTime: CFTimeInterval = 0
+    var skipGeneration: UInt64 = 0
+    var lastOptimisticSkipTime: CFTimeInterval = 0
+    var isRestoringAfterTermination = false
+    var lastDiscordPresenceKey = ""
+
+    /// Immediately updates the UI with the target track's metadata when skipping inside a playlist
+    /// so the Dynamic Island responds in <16ms instead of waiting for WKWebView to finish loading.
+    func applyOptimisticTrackChange(
+        title: String,
+        artist: String,
+        album: String = "",
+        artworkUrl: String = "",
+        videoId: String,
+        duration: Double = 0.0
+    ) {
+        let resolvedArtwork = artworkUrl.isEmpty && !videoId.isEmpty
+            ? "https://i.ytimg.com/vi/\(videoId)/hqdefault.jpg"
+            : artworkUrl
+        var next = currentState
+        next.title = title
+        next.artist = artist
+        next.album = album
+        next.artworkUrl = resolvedArtwork
+        next.videoId = videoId
+        next.trackID = videoId.isEmpty ? "\(title)_\(artist)" : videoId
+        next.isPlaying = true
+        next.currentTime = 0.0
+        if duration > 0 {
+            next.duration = duration
+        }
+        next.hostTimestamp = CACurrentMediaTime()
+        next.isAd = false
+        currentState = next
+        lastOptimisticSkipTime = CACurrentMediaTime()
+        notifyObservers(next)
+    }
+
+    func beginOptimisticSkip() {
+        lastOptimisticSkipTime = CACurrentMediaTime()
+        var next = currentState
+        next.isPlaying = true
+        next.currentTime = 0.0
+        next.hostTimestamp = lastOptimisticSkipTime
+        currentState = next
+        notifyObservers(next)
+    }
+
+    func applyOptimisticPlayState(_ isPlaying: Bool) {
+        var next = currentState
+        next.isPlaying = isPlaying
+        next.hostTimestamp = CACurrentMediaTime()
+        currentState = next
+        updateSystemNowPlayingInfo(next)
+        notifyObservers(next)
+    }
+
+    func applyOptimisticSeek(_ seconds: Double) {
+        var next = currentState
+        next.currentTime = max(0.0, seconds)
+        next.hostTimestamp = CACurrentMediaTime()
+        currentState = next
+        updateSystemNowPlayingInfo(next)
+        notifyObservers(next)
+    }
+
+    func addObserver(_ observer: @escaping (PlaybackState) -> Void) {
+        observers.append(observer)
+        observer(currentState)
+    }
+    
+    private var lastObservedPlaybackKey: String = ""
+    private var lastObservedIsPlaying: Bool = false
+
+    func notifyObservers(_ state: PlaybackState) {
+        for obs in observers {
+            obs(state)
+        }
+        let currentKey = "\(state.trackID)|\(state.title)|\(state.artist)"
+        if currentKey != lastObservedPlaybackKey || state.isPlaying != lastObservedIsPlaying {
+            lastObservedPlaybackKey = currentKey
+            lastObservedIsPlaying = state.isPlaying
+            NotificationCenter.default.post(name: NSNotification.Name("Mooziac_PlaybackStateChanged"), object: nil)
+        }
+        let presenceKey = "\(state.title)|\(state.artist)|\(state.trackID)|\(state.isPlaying)"
+        if presenceKey != lastDiscordPresenceKey {
+            lastDiscordPresenceKey = presenceKey
+            DiscordRPCManager.shared.updatePresence(state: state)
+        }
+    }
+    
+    public func trackKey(title: String, artist: String, videoId: String) -> String {
+        if !videoId.isEmpty { return "VID_" + videoId }
+        let cleanT = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let cleanA = artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !cleanT.isEmpty {
+            return "TRACK_" + cleanT + "_" + cleanA
+        }
+        return ""
+    }
+    
+    public func isTrackLiked(title: String, artist: String, videoId: String) -> Bool {
+        let key = trackKey(title: title, artist: artist, videoId: videoId)
+        guard !key.isEmpty else { return false }
+        let likedSet = UserDefaults.standard.stringArray(forKey: "YTM_likedTrackKeysSet") ?? []
+        return likedSet.contains(key)
+    }
+    
+    public func setTrackLiked(_ liked: Bool, title: String, artist: String, videoId: String) {
+        let key = trackKey(title: title, artist: artist, videoId: videoId)
+        guard !key.isEmpty else { return }
+        var likedSet = Set(UserDefaults.standard.stringArray(forKey: "YTM_likedTrackKeysSet") ?? [])
+        if liked {
+            likedSet.insert(key)
+        } else {
+            likedSet.remove(key)
+        }
+        UserDefaults.standard.set(Array(likedSet), forKey: "YTM_likedTrackKeysSet")
+    }
+    
+
+    public func flushSessionState(keepCookies: Bool = true) {
+        URLCache.shared.removeAllCachedResponses()
+        currentVideoId = ""
+        lastSavedTitle = ""
+        lastSavedArtist = ""
+        currentState = PlaybackState()
+        
+        let js = """
+        (function() {
+            try {
+                window.ytmObserverInjected = false;
+            } catch(e) {}
+        })();
+        """
+        DispatchQueue.main.async {
+            StatusItemManager.shared?.mainViewController.webViewContainer.webView.evaluateJavaScript(js, completionHandler: nil)
+            self.notifyObservers(self.currentState)
+        }
+        
+        if !keepCookies {
+            UserDefaults.standard.removeObject(forKey: "YTM_lastUrl")
+            UserDefaults.standard.removeObject(forKey: "YTM_lastVideoId")
+            UserDefaults.standard.removeObject(forKey: "YTM_lastTime")
+            UserDefaults.standard.removeObject(forKey: "YTM_lastTitle")
+            UserDefaults.standard.removeObject(forKey: "YTM_lastArtist")
+            UserDefaults.standard.removeObject(forKey: "YTM_lastArtwork")
+        }
+        Log.playback.debug("Session state and client-side caches flushed cleanly")
+    }
+    
+    public struct QueueItemInfo {
+        public let index: Int
+        public let title: String
+        public let artist: String
+        public let isSelected: Bool
+        public let artworkUrl: String
+        public let duration: String
+        public let videoId: String
+
+        public init(index: Int,
+                    title: String,
+                    artist: String,
+                    isSelected: Bool,
+                    artworkUrl: String = "",
+                    duration: String = "",
+                    videoId: String = "") {
+            self.index = index
+            self.title = title
+            self.artist = artist
+            self.isSelected = isSelected
+            self.artworkUrl = artworkUrl
+            self.duration = duration
+            self.videoId = videoId
+        }
+    }
+
+    public struct AutomixItemInfo {
+        public let index: Int
+        public let title: String
+        public let artist: String
+    }
+
+    public struct UpNextSnapshot {
+        public var contextTitle: String
+        public var autoplayEnabled: Bool
+        public var items: [QueueItemInfo]
+        public var automixItems: [AutomixItemInfo]
+        public var currentTitle: String
+        public var currentArtist: String
+
+        public init(contextTitle: String = "",
+                    autoplayEnabled: Bool = false,
+                    items: [QueueItemInfo] = [],
+                    automixItems: [AutomixItemInfo] = [],
+                    currentTitle: String = "",
+                    currentArtist: String = "") {
+            self.contextTitle = contextTitle
+            self.autoplayEnabled = autoplayEnabled
+            self.items = items
+            self.automixItems = automixItems
+            self.currentTitle = currentTitle
+            self.currentArtist = currentArtist
+        }
+    }
+    public func setPanelVisibility(_ visible: Bool) {
+        evaluateJS("window.mooziacPanelVisible = \(visible ? "true" : "false"); if (window.mooziacPanelVisible && typeof updateNowPlaying === 'function') { updateNowPlaying(true); }")
+    }
+
+    public func setLyricsActive(_ active: Bool) {
+        evaluateJS("window.mooziacLyricsActive = \(active ? "true" : "false");")
+    }
+
+    public func prefetchNextQueueLyrics() {
+        fetchQueue { items in
+            guard let currentIdx = items.firstIndex(where: { $0.isSelected }),
+                  currentIdx + 1 < items.count else { return }
+            let nextItem = items[currentIdx + 1]
+            guard !nextItem.title.isEmpty && !nextItem.title.hasPrefix("Track ") else { return }
+
+            // Prefetch loudness for next track so it is cached at 0.0s transition
+            if !nextItem.videoId.isEmpty {
+                AppVolumeManager.shared.prefetchTrackLoudness(videoId: nextItem.videoId)
+            }
+
+            guard CenteredMenuBarLyricsWindowController.shared.isEnabled else { return }
+            let parsedDuration: Double = {
+                let parts = nextItem.duration.split(separator: ":").compactMap { Double($0) }
+                if parts.count == 2 {
+                    return (parts[0] * 60.0) + parts[1]
+                } else if parts.count == 3 {
+                    return (parts[0] * 3600.0) + (parts[1] * 60.0) + parts[2]
+                }
+                return Double(nextItem.duration) ?? 0.0
+            }()
+            LyricsManager.shared.prefetchLyrics(
+                artist: nextItem.artist,
+                title: nextItem.title,
+                duration: parsedDuration,
+                trackID: nextItem.videoId,
+                videoId: nextItem.videoId.isEmpty ? nil : nextItem.videoId
+            )
+        }
+    }
+
+    func evaluateJS(_ code: String) {
+        guard !isSystemSleeping else { return }
+        let run = {
+            guard let mainVC = StatusItemManager.shared?.mainViewController else { return }
+            mainVC.webViewContainer.webView.evaluateJavaScript(code) { _, error in
+                if let error = error {
+                    Log.web.debug("evaluateJS notice: \(error.localizedDescription)")
+                }
+            }
+        }
+        if Thread.isMainThread {
+            run()
+        } else {
+            DispatchQueue.main.async(execute: run)
+        }
+    }
+
+    func evaluateJSWithResult(_ code: String, completion: ((Any?) -> Void)? = nil) {
+        guard !isSystemSleeping else {
+            completion?(nil)
+            return
+        }
+        let run = {
+            guard let mainVC = StatusItemManager.shared?.mainViewController else {
+                completion?(nil)
+                return
+            }
+            mainVC.webViewContainer.webView.evaluateJavaScript(code) { result, error in
+                if let error = error {
+                    Log.web.debug("evaluateJSWithResult notice: \(error.localizedDescription)")
+                }
+                completion?(result)
+            }
+        }
+        if Thread.isMainThread {
+            run()
+        } else {
+            DispatchQueue.main.async(execute: run)
+        }
+    }
+}
+
+extension NowPlayingManager {
+    func setupRemoteCommands() {
+        let rcc = MPRemoteCommandCenter.shared()
+
+        rcc.skipForwardCommand.isEnabled = false
+        rcc.skipBackwardCommand.isEnabled = false
+
+        rcc.playCommand.isEnabled = true
+        rcc.playCommand.addTarget { [weak self] _ in
+            guard let self = self else { return .commandFailed }
+            guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            if self.isPreventAutoplayOnWakeEnabled {
+                let elapsed = Date().timeIntervalSince1970 - self.lastWakeUnlockTimestamp
+                if elapsed < 4.0 {
+                    Log.playback.info("Suppressed spurious remote playCommand within 4s wake/unlock grace period (\(elapsed)s)")
+                    return .success
+                }
+            }
+            self.play()
+            return .success
+        }
+
+        rcc.pauseCommand.isEnabled = true
+        rcc.pauseCommand.addTarget { [weak self] _ in
+            guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            self?.pause()
+            return .success
+        }
+
+        rcc.togglePlayPauseCommand.isEnabled = true
+        rcc.togglePlayPauseCommand.addTarget { [weak self] self_unused in
+            _ = self_unused
+            guard let self = self else { return .commandFailed }
+            guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            if self.isPreventAutoplayOnWakeEnabled && !self.currentState.isPlaying {
+                let elapsed = Date().timeIntervalSince1970 - self.lastWakeUnlockTimestamp
+                if elapsed < 4.0 {
+                    Log.playback.info("Suppressed spurious remote togglePlayPauseCommand to play within 4s wake/unlock grace period (\(elapsed)s)")
+                    return .success
+                }
+            }
+            self.togglePlayPause()
+            return .success
+        }
+
+        rcc.nextTrackCommand.isEnabled = true
+        rcc.nextTrackCommand.addTarget { [weak self] _ in
+            guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            self?.nextTrack()
+            return .success
+        }
+
+        rcc.previousTrackCommand.isEnabled = true
+        rcc.previousTrackCommand.addTarget { [weak self] _ in
+            guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            self?.previousTrack()
+            return .success
+        }
+
+        rcc.changePlaybackPositionCommand.isEnabled = true
+        rcc.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+            guard let e = event as? MPChangePlaybackPositionCommandEvent else {
+                return .commandFailed
+            }
+            self?.seek(to: e.positionTime)
+            return .success
+        }
+
+        for (command, forward) in [(rcc.seekForwardCommand, true), (rcc.seekBackwardCommand, false)] {
+            command.isEnabled = true
+            command.addTarget { [weak self] event in
+                guard StatusItemManager.shared?.currentMode != .youtube else { return .commandFailed }
+                if let seekEvent = event as? MPSeekCommandEvent {
+                    switch seekEvent.type {
+                    case .beginSeeking:
+                        self?.startHoldSeek(forward: forward)
+                    case .endSeeking:
+                        self?.stopHoldSeek()
+                    @unknown default:
+                        break
+                    }
+                } else if forward {
+                    self?.fastForward(seconds: 5.0)
+                } else {
+                    self?.rewind(seconds: 5.0)
+                }
+                return .success
+            }
+        }
+    }
+
+    public func startHoldSeek(forward: Bool) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.holdSeekTimer?.invalidate()
+            let step: () -> Void = { [weak self] in
+                guard let self = self else { return }
+                if forward {
+                    self.fastForward(seconds: 5.0)
+                } else {
+                    self.rewind(seconds: 5.0)
+                }
+            }
+            step()
+            self.holdSeekTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
+                step()
+            }
+        }
+    }
+
+    public func stopHoldSeek() {
+        DispatchQueue.main.async { [weak self] in
+            self?.holdSeekTimer?.invalidate()
+            self?.holdSeekTimer = nil
+        }
+    }
+}

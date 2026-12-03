@@ -1,0 +1,13 @@
+{
+  "version": "1.4.0",
+  "build": 40,
+  "releaseDate": "2026-12-03T15:07:46Z",
+  "downloadUrl": "https://organum.33rd.pro/Organum.dmg",
+  "zipUrl": "https://organum.33rd.pro/Organum.zip",
+  "githubDownloadUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.4.0/Organum.dmg",
+  "githubZipUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.4.0/Organum.zip",
+  "sha256": "025efd2f30cb085688886d6c02341c00c1c51fff426e2acccc1f43e427c567f1",
+  "zipSha256": "e22e30c649f0db1d1b72a59c815031f6d123b03d74b6cb9e49d6099bb167c515",
+  "releaseNotes": "Organum v1.4.0: Native 20-language UI, cloud auto-updates (organum.33rd.pro), privacy-first GA4 telemetry, and Developer ID notarization.",
+  "minOS": "13.0"
+}

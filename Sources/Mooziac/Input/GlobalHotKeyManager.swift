@@ -1,0 +1,449 @@
+import AppKit
+import Carbon
+import ApplicationServices
+
+public final class GlobalHotKeyManager {
+    public static let shared = GlobalHotKeyManager()
+    
+    public static let didChangeStateNotification = Notification.Name("GlobalHotKeyManagerDidChangeState")
+    
+    private var eventMonitor: Any?
+    private var localMonitor: Any?
+    private var localKeyUpMonitor: Any?
+    private var localSystemMonitor: Any?
+    private var mediaKeyEventTap: CFMachPort?
+    private var mediaKeyRunLoopSource: CFRunLoopSource?
+    private var hotKeyRefs: [EventHotKeyRef?] = []
+    private var eventHandler: EventHandlerRef?
+    private var activeCarbonHoldTimer: Timer?
+    private var activeCarbonHotKeyID: UInt32?
+    private var didTriggerCarbonHoldSeek: Bool = false
+    private var activeLocalSeekKeyCode: UInt16?
+    private var didTriggerLocalHoldSeek: Bool = false
+    private var activeMediaKeyHoldTimer: Timer?
+    private var activeMediaKeyCode: Int?
+    private var didTriggerMediaKeyHoldSeek: Bool = false
+    
+    public var isEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: "YTM_globalShortcutsEnabled") as? Bool ?? true }
+        set {
+            guard isEnabled != newValue else { return }
+            UserDefaults.standard.set(newValue, forKey: "YTM_globalShortcutsEnabled")
+            if newValue {
+                startMonitoring()
+            } else {
+                stopMonitoring()
+            }
+            NotificationCenter.default.post(name: GlobalHotKeyManager.didChangeStateNotification, object: nil)
+        }
+    }
+    
+    private init() {}
+    
+    public func startMonitoring() {
+        guard isEnabled else { return }
+        registerCarbonHotKeys()
+        registerNSEventMonitors()
+        registerHardwareMediaKeyMonitor()
+    }
+    
+    private func registerCarbonHotKeys() {
+        guard eventHandler == nil else { return }
+        
+        let eventTypes = [
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))
+        ]
+        let status = InstallEventHandler(GetApplicationEventTarget(), { (_, event, _) -> OSStatus in
+            guard let event = event else { return noErr }
+            var hotKeyID = EventHotKeyID()
+            let err = GetEventParameter(
+                event,
+                EventParamName(kEventParamDirectObject),
+                EventParamName(typeEventHotKeyID),
+                nil,
+                MemoryLayout<EventHotKeyID>.size,
+                nil,
+                &hotKeyID
+            )
+            guard err == noErr, hotKeyID.signature == OSType(0x4D4F4F5A) else { return noErr } // 'MOOZ'
+            let kind = GetEventKind(event)
+            
+            DispatchQueue.main.async {
+                if GestureMappingManager.shared.isYouTubeMode {
+                    guard kind == UInt32(kEventHotKeyPressed) else { return }
+                    switch hotKeyID.id {
+                    case 1: // Play / Pause
+                        VideoPlayerCoordinator.shared.togglePlayPause()
+                    case 2: // Next Track -> Seek +10s
+                        VideoPlayerCoordinator.shared.seekBy(seconds: 10)
+                    case 3: // Previous Track -> Seek -10s
+                        VideoPlayerCoordinator.shared.seekBy(seconds: -10)
+                    default:
+                        break
+                    }
+                    return
+                }
+
+                if kind == UInt32(kEventHotKeyPressed) {
+                    switch hotKeyID.id {
+                    case 1: // Play / Pause
+                        NowPlayingManager.shared.togglePlayPause()
+                    case 2, 3: // Tap = Next/Previous track, Hold (>=0.32s) = Seek forward/backward
+                        GlobalHotKeyManager.shared.beginCarbonHoldSeekOrSkip(id: hotKeyID.id)
+                    case 4: // Like Track
+                        NowPlayingManager.shared.toggleLike()
+                    case 5: // Toggle Tray Window (Ctrl+Opt+M / Cmd+Shift+M)
+                        StatusItemManager.shared?.toggleFromShortcut()
+                    default:
+                        break
+                    }
+                } else if kind == UInt32(kEventHotKeyReleased), hotKeyID.id == 2 || hotKeyID.id == 3 {
+                    GlobalHotKeyManager.shared.endCarbonHoldSeekOrSkip(id: hotKeyID.id)
+                }
+            }
+            return noErr
+        }, eventTypes.count, eventTypes, nil, &eventHandler)
+        
+        guard status == noErr else { return }
+        
+        // Register Carbon Hotkeys (Zero-overhead OS-level interrupt triggers):
+        // ID 1: Play/Pause (Space: 49)
+        // ID 2: Next Track (Right Arrow: 124)
+        // ID 3: Prev Track (Left Arrow: 123)
+        // ID 4: Like Track ('L': 37)
+        // ID 5: Toggle Player Window ('M': 46)
+        let shortcuts: [(UInt32, UInt32, UInt32)] = [
+            (49, UInt32(controlKey | optionKey), 1),
+            (49, UInt32(cmdKey | shiftKey), 1),
+            (124, UInt32(controlKey | optionKey), 2),
+            (124, UInt32(cmdKey | shiftKey), 2),
+            (123, UInt32(controlKey | optionKey), 3),
+            (123, UInt32(cmdKey | shiftKey), 3),
+            (37, UInt32(controlKey | optionKey), 4),
+            (37, UInt32(cmdKey | shiftKey), 4),
+            (46, UInt32(controlKey | optionKey), 5),
+            (46, UInt32(cmdKey | shiftKey), 5)
+        ]
+
+        for (code, flags, id) in shortcuts {
+            var ref: EventHotKeyRef?
+            RegisterEventHotKey(code, flags, EventHotKeyID(signature: OSType(0x4D4F4F5A), id: id), GetApplicationEventTarget(), 0, &ref)
+            if let ref = ref {
+                hotKeyRefs.append(ref)
+            }
+        }
+    }
+    
+    private func beginCarbonHoldSeekOrSkip(id: UInt32) {
+        activeCarbonHoldTimer?.invalidate()
+        activeCarbonHotKeyID = id
+        didTriggerCarbonHoldSeek = false
+        activeCarbonHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.32, repeats: false) { [weak self] _ in
+            guard let self = self, self.activeCarbonHotKeyID == id else { return }
+            self.didTriggerCarbonHoldSeek = true
+            NowPlayingManager.shared.startHoldSeek(forward: id == 2)
+        }
+    }
+
+    private func endCarbonHoldSeekOrSkip(id: UInt32) {
+        guard activeCarbonHotKeyID == id else { return }
+        activeCarbonHoldTimer?.invalidate()
+        activeCarbonHoldTimer = nil
+        activeCarbonHotKeyID = nil
+        if didTriggerCarbonHoldSeek {
+            didTriggerCarbonHoldSeek = false
+            NowPlayingManager.shared.stopHoldSeek()
+        } else {
+            if id == 2 {
+                NowPlayingManager.shared.nextTrack()
+            } else {
+                NowPlayingManager.shared.previousTrack()
+            }
+        }
+    }
+
+    private func registerNSEventMonitors() {
+        if localMonitor == nil {
+            localMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                if self?.handleKeyEvent(event) == true {
+                    return nil
+                }
+                return event
+            }
+        }
+        if localKeyUpMonitor == nil {
+            localKeyUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
+                if self?.handleKeyUpEvent(event) == true {
+                    return nil
+                }
+                return event
+            }
+        }
+        
+        Log.general.debug("Global shortcuts registered via native Carbon events")
+    }
+
+    private func handleKeyUpEvent(_ event: NSEvent) -> Bool {
+        guard let pendingKey = activeLocalSeekKeyCode, event.keyCode == pendingKey else {
+            return false
+        }
+        activeLocalSeekKeyCode = nil
+        if didTriggerLocalHoldSeek {
+            didTriggerLocalHoldSeek = false
+        } else {
+            DispatchQueue.main.async {
+                if pendingKey == 124 {
+                    NowPlayingManager.shared.nextTrack()
+                } else {
+                    NowPlayingManager.shared.previousTrack()
+                }
+            }
+        }
+        return true
+    }
+    
+    @discardableResult
+    private func handleKeyEvent(_ event: NSEvent) -> Bool {
+        guard isEnabled else { return false }
+        let modifierFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let isControlOption = modifierFlags.contains([.control, .option])
+        let isCmdShift = modifierFlags.contains([.command, .shift])
+        
+        guard isControlOption || isCmdShift else { return false }
+        
+        if GestureMappingManager.shared.isYouTubeMode {
+            switch event.keyCode {
+            case 49: // Spacebar -> Play / Pause
+                DispatchQueue.main.async {
+                    VideoPlayerCoordinator.shared.togglePlayPause()
+                }
+                return true
+            case 124: // Right Arrow -> Seek +10s
+                DispatchQueue.main.async {
+                    VideoPlayerCoordinator.shared.seekBy(seconds: 10)
+                }
+                return true
+            case 123: // Left Arrow -> Seek -10s
+                DispatchQueue.main.async {
+                    VideoPlayerCoordinator.shared.seekBy(seconds: -10)
+                }
+                return true
+            default:
+                return false
+            }
+        }
+
+        switch event.keyCode {
+        case 49: // Spacebar -> Play / Pause
+            if event.isARepeat { return true }
+            DispatchQueue.main.async {
+                NowPlayingManager.shared.togglePlayPause()
+            }
+            return true
+        case 124: // Right Arrow -> Tap: Next Track, Hold: Seek Forward
+            if event.isARepeat {
+                didTriggerLocalHoldSeek = true
+                DispatchQueue.main.async {
+                    NowPlayingManager.shared.fastForward(seconds: 5.0)
+                }
+            } else {
+                activeLocalSeekKeyCode = 124
+                didTriggerLocalHoldSeek = false
+            }
+            return true
+        case 123: // Left Arrow -> Tap: Previous Track, Hold: Rewind
+            if event.isARepeat {
+                didTriggerLocalHoldSeek = true
+                DispatchQueue.main.async {
+                    NowPlayingManager.shared.rewind(seconds: 5.0)
+                }
+            } else {
+                activeLocalSeekKeyCode = 123
+                didTriggerLocalHoldSeek = false
+            }
+            return true
+        case 37: // 'L' key -> Like Track
+            if event.isARepeat { return true }
+            DispatchQueue.main.async {
+                NowPlayingManager.shared.toggleLike()
+            }
+            return true
+        case 46: // 'M' key -> Toggle Player Window
+            if event.isARepeat { return true }
+            DispatchQueue.main.async {
+                StatusItemManager.shared?.toggleFromShortcut()
+            }
+            return true
+        default:
+            return false
+        }
+    }
+    
+    private func registerHardwareMediaKeyMonitor() {
+        if localSystemMonitor == nil {
+            localSystemMonitor = NSEvent.addLocalMonitorForEvents(matching: .systemDefined) { [weak self] event in
+                if self?.handleSystemMediaEvent(event) == true {
+                    return nil
+                }
+                return event
+            }
+        }
+        guard mediaKeyEventTap == nil, AXIsProcessTrusted() else { return }
+        let mask = CGEventMask(1 << 14) // NX_SYSDEFINED
+        let callback: CGEventTapCallBack = { _, type, cgEvent, refcon in
+            guard let refcon = refcon else { return Unmanaged.passUnretained(cgEvent) }
+            let manager = Unmanaged<GlobalHotKeyManager>.fromOpaque(refcon).takeUnretainedValue()
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let tap = manager.mediaKeyEventTap {
+                    CGEvent.tapEnable(tap: tap, enable: true)
+                }
+                return Unmanaged.passUnretained(cgEvent)
+            }
+            if let nsEvent = NSEvent(cgEvent: cgEvent), manager.handleSystemMediaEvent(nsEvent) {
+                return nil
+            }
+            return Unmanaged.passUnretained(cgEvent)
+        }
+        let userInfo = Unmanaged.passUnretained(self).toOpaque()
+        if let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: mask,
+            callback: callback,
+            userInfo: userInfo
+        ) {
+            let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+            CGEvent.tapEnable(tap: tap, enable: true)
+            self.mediaKeyEventTap = tap
+            self.mediaKeyRunLoopSource = source
+        }
+    }
+
+    @discardableResult
+    private func handleSystemMediaEvent(_ event: NSEvent) -> Bool {
+        guard isEnabled,
+              event.type == .systemDefined,
+              event.subtype.rawValue == 8,
+              StatusItemManager.shared?.currentMode != .youtube else {
+            return false
+        }
+        let data1 = event.data1
+        let keyCode = Int((data1 & 0xFFFF0000) >> 16)
+        let keyFlags = data1 & 0x0000FFFF
+        let keyState = (keyFlags & 0xFF00) >> 8
+        let isDown = (keyState == 0x0A)
+        let isUp = (keyState == 0x0B)
+        let isRepeat = (keyFlags & 0x1) != 0
+
+        // 17 = NX_KEYTYPE_NEXT, 18 = NX_KEYTYPE_PREVIOUS, 19 = NX_KEYTYPE_FAST, 20 = NX_KEYTYPE_REWIND
+        guard keyCode == 17 || keyCode == 18 || keyCode == 19 || keyCode == 20 else {
+            return false
+        }
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            if keyCode == 19 || keyCode == 20 {
+                let forward = (keyCode == 19)
+                if isDown && !isRepeat {
+                    self.activeMediaKeyCode = keyCode
+                    self.didTriggerMediaKeyHoldSeek = true
+                    NowPlayingManager.shared.startHoldSeek(forward: forward)
+                } else if isUp {
+                    self.activeMediaKeyHoldTimer?.invalidate()
+                    self.activeMediaKeyHoldTimer = nil
+                    self.activeMediaKeyCode = nil
+                    self.didTriggerMediaKeyHoldSeek = false
+                    NowPlayingManager.shared.stopHoldSeek()
+                }
+                return
+            }
+
+            let forward = (keyCode == 17)
+            if isDown {
+                if isRepeat {
+                    if self.activeMediaKeyCode == keyCode && !self.didTriggerMediaKeyHoldSeek {
+                        self.activeMediaKeyHoldTimer?.invalidate()
+                        self.activeMediaKeyHoldTimer = nil
+                        self.didTriggerMediaKeyHoldSeek = true
+                        NowPlayingManager.shared.startHoldSeek(forward: forward)
+                    }
+                    return
+                }
+                self.activeMediaKeyHoldTimer?.invalidate()
+                self.activeMediaKeyCode = keyCode
+                self.didTriggerMediaKeyHoldSeek = false
+                self.activeMediaKeyHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.34, repeats: false) { [weak self] _ in
+                    guard let self = self, self.activeMediaKeyCode == keyCode else { return }
+                    self.didTriggerMediaKeyHoldSeek = true
+                    NowPlayingManager.shared.startHoldSeek(forward: forward)
+                }
+            } else if isUp, self.activeMediaKeyCode == keyCode {
+                self.activeMediaKeyHoldTimer?.invalidate()
+                self.activeMediaKeyHoldTimer = nil
+                self.activeMediaKeyCode = nil
+                if self.didTriggerMediaKeyHoldSeek {
+                    self.didTriggerMediaKeyHoldSeek = false
+                    NowPlayingManager.shared.stopHoldSeek()
+                } else {
+                    if forward {
+                        NowPlayingManager.shared.nextTrack()
+                    } else {
+                        NowPlayingManager.shared.previousTrack()
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    public func stopMonitoring() {
+        activeCarbonHoldTimer?.invalidate()
+        activeCarbonHoldTimer = nil
+        activeCarbonHotKeyID = nil
+        didTriggerCarbonHoldSeek = false
+        activeLocalSeekKeyCode = nil
+        didTriggerLocalHoldSeek = false
+        activeMediaKeyHoldTimer?.invalidate()
+        activeMediaKeyHoldTimer = nil
+        activeMediaKeyCode = nil
+        didTriggerMediaKeyHoldSeek = false
+        if let monitor = localSystemMonitor {
+            NSEvent.removeMonitor(monitor)
+            localSystemMonitor = nil
+        }
+        if let source = mediaKeyRunLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+            mediaKeyRunLoopSource = nil
+        }
+        if let tap = mediaKeyEventTap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            CFMachPortInvalidate(tap)
+            mediaKeyEventTap = nil
+        }
+        if let monitor = eventMonitor {
+            NSEvent.removeMonitor(monitor)
+            eventMonitor = nil
+        }
+        if let local = localMonitor {
+            NSEvent.removeMonitor(local)
+            localMonitor = nil
+        }
+        if let localUp = localKeyUpMonitor {
+            NSEvent.removeMonitor(localUp)
+            localKeyUpMonitor = nil
+        }
+        for ref in hotKeyRefs {
+            if let ref = ref {
+                UnregisterEventHotKey(ref)
+            }
+        }
+        hotKeyRefs.removeAll()
+        if let handler = eventHandler {
+            RemoveEventHandler(handler)
+            eventHandler = nil
+        }
+    }
+}
