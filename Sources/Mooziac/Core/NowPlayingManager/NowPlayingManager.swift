@@ -25,9 +25,33 @@ class NowPlayingManager: NSObject, WKScriptMessageHandler {
     var isSystemSleeping = false
     var isScreenLocked = false
     var lastWakeUnlockTimestamp: TimeInterval = 0
+    public static let autoPlayOnLaunchDefaultsKey = "YTM_autoPlayOnLaunch"
+    public var wakeSuppressionWindowSeconds: TimeInterval = 10.0
+    var wakeEnforcementWorkItems: [DispatchWorkItem] = []
+
     public var isPreventAutoplayOnWakeEnabled: Bool {
         get { UserDefaults.standard.object(forKey: "YTM_preventAutoplayOnWake") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "YTM_preventAutoplayOnWake") }
+    }
+
+    public var isAutoPlayOnLaunchEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: Self.autoPlayOnLaunchDefaultsKey) as? Bool ?? false }
+        set { UserDefaults.standard.set(newValue, forKey: Self.autoPlayOnLaunchDefaultsKey) }
+    }
+
+    public func isWithinWakeSuppressionWindow(now: TimeInterval = Date().timeIntervalSince1970) -> Bool {
+        guard isPreventAutoplayOnWakeEnabled else { return false }
+        if isSystemSleeping || isScreenLocked { return true }
+        guard lastWakeUnlockTimestamp > 0 else { return false }
+        return (now - lastWakeUnlockTimestamp) < wakeSuppressionWindowSeconds
+    }
+
+    public func clearWakeSuppression() {
+        lastWakeUnlockTimestamp = 0
+        for item in wakeEnforcementWorkItems {
+            item.cancel()
+        }
+        wakeEnforcementWorkItems.removeAll()
     }
     let domHealthMonitor = DOMHealthMonitor()
     let notificationManager = TrackNotificationManager()
@@ -469,12 +493,9 @@ extension NowPlayingManager {
             if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() {
                 return .success
             }
-            if self.isPreventAutoplayOnWakeEnabled {
-                let elapsed = Date().timeIntervalSince1970 - self.lastWakeUnlockTimestamp
-                if elapsed < 4.0 {
-                    Log.playback.info("Suppressed spurious remote playCommand within 4s wake/unlock grace period (\(elapsed)s)")
-                    return .success
-                }
+            if self.isWithinWakeSuppressionWindow() {
+                Log.playback.info("Suppressed spurious remote playCommand within wake/unlock grace window")
+                return .success
             }
             self.play()
             return .success
@@ -498,12 +519,9 @@ extension NowPlayingManager {
             if GlobalHotKeyManager.shared.shouldSuppressRemoteCommand() {
                 return .success
             }
-            if self.isPreventAutoplayOnWakeEnabled && !self.currentState.isPlaying {
-                let elapsed = Date().timeIntervalSince1970 - self.lastWakeUnlockTimestamp
-                if elapsed < 4.0 {
-                    Log.playback.info("Suppressed spurious remote togglePlayPauseCommand to play within 4s wake/unlock grace period (\(elapsed)s)")
-                    return .success
-                }
+            if !self.currentState.isPlaying && self.isWithinWakeSuppressionWindow() {
+                Log.playback.info("Suppressed spurious remote togglePlayPauseCommand to play within wake/unlock grace window")
+                return .success
             }
             self.togglePlayPause()
             return .success

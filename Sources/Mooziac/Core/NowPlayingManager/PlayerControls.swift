@@ -184,7 +184,11 @@ extension NowPlayingManager {
             }
         }
 
-        applyOptimisticPlayState(!currentState.isPlaying)
+        let wantsPlayLocally = !currentState.isPlaying
+        if wantsPlayLocally {
+            clearWakeSuppression()
+        }
+        applyOptimisticPlayState(wantsPlayLocally)
 
         let js = """
         (function() {
@@ -198,6 +202,7 @@ extension NowPlayingManager {
             window.__mooziacPlaybackSuppressed = !wantsPlay;
             window.__mooziacBlockAutoplay = !wantsPlay;
             if (wantsPlay) {
+                window.__mooziacWakeSuppressUntil = 0;
                 window.__mooziacAutoplayAttempts = 0;
                 window.__mooziacAutoplayRetryScheduled = false;
                 if (window.__mooziacAudioOutput && typeof window.__mooziacAudioOutput.prepare === 'function') {
@@ -343,34 +348,64 @@ extension NowPlayingManager {
 
     /// Enforces paused state when system wakes up (lid opened / sleep ended) so playback stays paused like Spotify/Apple Music.
     func enforcePausedStateOnWake() {
-        if engineMode == .offline {
-            NativeAudioPlayer.shared.pause()
-            return
+        for item in wakeEnforcementWorkItems {
+            item.cancel()
         }
-        let js = """
-        (function() {
-            window.__mooziacAutoplayPending = false;
-            window.__mooziacPlaybackSuppressed = true;
-            window.__mooziacBlockAutoplay = true;
-            try {
-                var player = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
-                if (player && typeof player.pauseVideo === 'function') {
-                    player.pauseVideo();
+        wakeEnforcementWorkItems.removeAll()
+
+        func enforceOnce(suppressDurationMs: Int) {
+            if engineMode == .offline {
+                NativeAudioPlayer.shared.pause()
+                applyOptimisticPlayState(false)
+                return
+            }
+            let js = """
+            (function() {
+                window.__mooziacAutoplayPending = false;
+                window.__mooziacPlaybackSuppressed = true;
+                window.__mooziacBlockAutoplay = true;
+                window.__mooziacWakeSuppressUntil = Math.max(window.__mooziacWakeSuppressUntil || 0, Date.now() + \(suppressDurationMs));
+                if (window.__mooziacAudioOutput && typeof window.__mooziacAudioOutput.stop === 'function') {
+                    window.__mooziacAudioOutput.stop();
                 }
-            } catch(e) {}
-            try {
-                var video = document.querySelector('video');
-                if (video && !video.paused) {
-                    video.pause();
-                }
-            } catch(e) {}
-        })();
-        """
-        evaluateJS(js)
+                try {
+                    var player = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
+                    if (player && typeof player.pauseVideo === 'function') {
+                        player.pauseVideo();
+                    }
+                } catch(e) {}
+                try {
+                    var video = document.querySelector('video');
+                    if (video && !video.paused) {
+                        video.pause();
+                    }
+                } catch(e) {}
+            })();
+            """
+            evaluateJS(js)
+            if #available(macOS 12.0, *), let mainVC = StatusItemManager.shared?.mainViewController {
+                mainVC.webViewContainer.webView.pauseAllMediaPlayback()
+            }
+            applyOptimisticPlayState(false)
+        }
+
+        enforceOnce(suppressDurationMs: 10000)
+
+        for delay in [0.8, 2.2, 4.5] {
+            let item = DispatchWorkItem { [weak self] in
+                guard let self = self else { return }
+                guard self.isWithinWakeSuppressionWindow() else { return }
+                let remainingMs = Int(max(2000, (self.wakeSuppressionWindowSeconds - delay) * 1000))
+                enforceOnce(suppressDurationMs: remainingMs)
+            }
+            wakeEnforcementWorkItems.append(item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+        }
     }
     
     func play() {
         guard StatusItemManager.shared?.currentMode != .youtube else { return }
+        clearWakeSuppression()
         if engineMode == .offline {
             if NativeAudioPlayer.shared.currentTrack == nil {
                 NativeAudioPlayer.shared.playLastOrFirstTrack()
@@ -395,6 +430,7 @@ extension NowPlayingManager {
             window.__mooziacAutoplayPending = true;
             window.__mooziacPlaybackSuppressed = false;
             window.__mooziacBlockAutoplay = false;
+            window.__mooziacWakeSuppressUntil = 0;
             window.__mooziacAutoplayAttempts = 0;
             window.__mooziacAutoplayRetryScheduled = false;
             if (window.__mooziacAudioOutput && typeof window.__mooziacAudioOutput.prepare === 'function') {
@@ -450,6 +486,7 @@ extension NowPlayingManager {
             return
         }
         guard StatusItemManager.shared?.currentMode != .youtube else { return }
+        clearWakeSuppression()
         if PlaylistManager.shared.hasActiveContext {
             if PlaylistManager.shared.playNextTrackInPlaylist() {
                 return
@@ -475,6 +512,7 @@ extension NowPlayingManager {
             window.__mooziacAutoplayPending = true;
             window.__mooziacPlaybackSuppressed = false;
             window.__mooziacBlockAutoplay = false;
+            window.__mooziacWakeSuppressUntil = 0;
             window.__mooziacAutoplayAttempts = 0;
             window.__mooziacAutoplayRetryScheduled = false;
             if (window.__mooziacAudioOutput && typeof window.__mooziacAudioOutput.prepare === 'function') {
@@ -601,6 +639,7 @@ extension NowPlayingManager {
     
     func previousTrack() {
         guard StatusItemManager.shared?.currentMode != .youtube else { return }
+        clearWakeSuppression()
         if PlaylistManager.shared.hasActiveContext {
             if PlaylistManager.shared.playPreviousTrackInPlaylist() {
                 return
@@ -626,6 +665,7 @@ extension NowPlayingManager {
             window.__mooziacAutoplayPending = true;
             window.__mooziacPlaybackSuppressed = false;
             window.__mooziacBlockAutoplay = false;
+            window.__mooziacWakeSuppressUntil = 0;
             window.__mooziacAutoplayAttempts = 0;
             window.__mooziacAutoplayRetryScheduled = false;
             if (window.__mooziacAudioOutput && typeof window.__mooziacAudioOutput.prepare === 'function') {

@@ -444,12 +444,12 @@ extension StatusItemManager {
         addScrobbleToggle(for: .listenBrainz, to: quickMenu)
         quickMenu.addItem(NSMenuItem.separator())
 
-        let autoPlayLaunch = UserDefaults.standard.object(forKey: "YTM_autoPlayOnLaunch") as? Bool ?? true
+        let autoPlayLaunch = NowPlayingManager.shared.isAutoPlayOnLaunchEnabled
         let autoPlayLaunchRes = makeCapsuleToggleMenuItem(
             title: L("Auto-Play on Launch"),
             isOn: autoPlayLaunch,
             onToggle: { enabled in
-                UserDefaults.standard.set(enabled, forKey: "YTM_autoPlayOnLaunch")
+                NowPlayingManager.shared.isAutoPlayOnLaunchEnabled = enabled
                 CenteredMenuBarLyricsWindowController.shared.showCustomTextOverlay(
                     text: enabled
                         ? L("✓ Auto-Play on Launch: On", "✓ Автоплей при запуске: Вкл")

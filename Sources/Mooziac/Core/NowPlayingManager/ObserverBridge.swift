@@ -56,6 +56,15 @@ extension NowPlayingManager {
             // Cover the case where focus was already on an editable element at
             // injection time (e.g. after a same-document SPA navigation).
             mooziacReportFocus(mooziacIsEditable(document.activeElement));
+
+            function mooziacClearWakeGuardOnUserGesture(e) {
+                if (!e || e.isTrusted !== true) return;
+                window.__mooziacWakeSuppressUntil = 0;
+                window.__mooziacPlaybackSuppressed = false;
+                window.__mooziacBlockAutoplay = false;
+            }
+            document.addEventListener('pointerdown', mooziacClearWakeGuardOnUserGesture, true);
+            document.addEventListener('keydown', mooziacClearWakeGuardOnUserGesture, true);
             
             window.mooziacQuery = function(selectorTiers, root) {
                 root = root || document;
@@ -681,7 +690,8 @@ extension NowPlayingManager {
             function recoverAutoplayIfNeeded() {
                 var video = document.querySelector('video');
                 if (!video || !video.paused) return;
-                if (window.__mooziacPlaybackSuppressed || window.__mooziacBlockAutoplay) {
+                var wakeSuppressed = !!(window.__mooziacWakeSuppressUntil && Date.now() < window.__mooziacWakeSuppressUntil);
+                if (window.__mooziacPlaybackSuppressed || window.__mooziacBlockAutoplay || wakeSuppressed) {
                     try { video.pause(); } catch (_) {}
                     return;
                 }
@@ -694,7 +704,23 @@ extension NowPlayingManager {
                 if (video) {
                     if (!video.ytmBound) {
                         video.ytmBound = true;
-                        ['play', 'playing', 'ended', 'loadedmetadata', 'loadeddata', 'canplay'].forEach(function(evt) {
+                        ['play', 'playing'].forEach(function(evt) {
+                            video.addEventListener(evt, function() {
+                                var wakeSuppressed = !!(window.__mooziacWakeSuppressUntil && Date.now() < window.__mooziacWakeSuppressUntil);
+                                if (window.__mooziacPlaybackSuppressed || window.__mooziacBlockAutoplay || wakeSuppressed) {
+                                    try {
+                                        var p = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
+                                        if (p && typeof p.pauseVideo === 'function') p.pauseVideo();
+                                    } catch (_) {}
+                                    try { video.pause(); } catch (_) {}
+                                    return;
+                                }
+                                optimizePlaybackStreams();
+                                enforceSongMode();
+                                updateNowPlaying(true);
+                            });
+                        });
+                        ['ended', 'loadedmetadata', 'loadeddata', 'canplay'].forEach(function(evt) {
                             video.addEventListener(evt, function() {
                                 optimizePlaybackStreams();
                                 enforceSongMode();
@@ -702,6 +728,7 @@ extension NowPlayingManager {
                             });
                         });
                         video.addEventListener('playing', function() {
+                            if (window.__mooziacPlaybackSuppressed || window.__mooziacBlockAutoplay || (window.__mooziacWakeSuppressUntil && Date.now() < window.__mooziacWakeSuppressUntil)) return;
                             window.__mooziacAutoplayPending = false;
                             window.__mooziacAutoplayAttempts = 0;
                         });

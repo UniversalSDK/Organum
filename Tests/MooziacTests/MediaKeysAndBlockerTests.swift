@@ -212,4 +212,80 @@ final class MediaKeysAndBlockerTests: XCTestCase {
         XCTAssertEqual(player.activeSettingsMode, .playlist)
         XCTAssertEqual(player.activeLibraryTab, .history)
     }
+
+    // MARK: - Launch & Wake Autoplay Suppression
+
+    func testAutoPlayOnLaunchDefaultsToFalseAndPersists() {
+        let key = NowPlayingManager.autoPlayOnLaunchDefaultsKey
+        let previousValue = UserDefaults.standard.object(forKey: key)
+        defer {
+            if let previousValue {
+                UserDefaults.standard.set(previousValue, forKey: key)
+            } else {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+
+        UserDefaults.standard.removeObject(forKey: key)
+        XCTAssertFalse(NowPlayingManager.shared.isAutoPlayOnLaunchEnabled)
+
+        NowPlayingManager.shared.isAutoPlayOnLaunchEnabled = true
+        XCTAssertTrue(NowPlayingManager.shared.isAutoPlayOnLaunchEnabled)
+
+        NowPlayingManager.shared.isAutoPlayOnLaunchEnabled = false
+        XCTAssertFalse(NowPlayingManager.shared.isAutoPlayOnLaunchEnabled)
+    }
+
+    func testWakeSuppressionWindowAndClearWakeSuppression() {
+        let npm = NowPlayingManager.shared
+        let prevWakePref = UserDefaults.standard.object(forKey: "YTM_preventAutoplayOnWake")
+        let prevSleep = npm.isSystemSleeping
+        let prevLock = npm.isScreenLocked
+        let prevWakeTs = npm.lastWakeUnlockTimestamp
+        let prevWindow = npm.wakeSuppressionWindowSeconds
+        defer {
+            if let prevWakePref {
+                UserDefaults.standard.set(prevWakePref, forKey: "YTM_preventAutoplayOnWake")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "YTM_preventAutoplayOnWake")
+            }
+            npm.isSystemSleeping = prevSleep
+            npm.isScreenLocked = prevLock
+            npm.lastWakeUnlockTimestamp = prevWakeTs
+            npm.wakeSuppressionWindowSeconds = prevWindow
+            npm.clearWakeSuppression()
+            npm.lastWakeUnlockTimestamp = prevWakeTs
+        }
+
+        npm.isPreventAutoplayOnWakeEnabled = true
+        npm.wakeSuppressionWindowSeconds = 10.0
+        npm.isSystemSleeping = false
+        npm.isScreenLocked = false
+        npm.lastWakeUnlockTimestamp = 0
+
+        XCTAssertFalse(npm.isWithinWakeSuppressionWindow(now: 1000.0))
+
+        npm.isSystemSleeping = true
+        XCTAssertTrue(npm.isWithinWakeSuppressionWindow(now: 1000.0))
+        npm.isSystemSleeping = false
+
+        npm.isScreenLocked = true
+        XCTAssertTrue(npm.isWithinWakeSuppressionWindow(now: 1000.0))
+        npm.isScreenLocked = false
+
+        npm.lastWakeUnlockTimestamp = 1000.0
+        XCTAssertTrue(npm.isWithinWakeSuppressionWindow(now: 1004.5))
+        XCTAssertTrue(npm.isWithinWakeSuppressionWindow(now: 1009.9))
+        XCTAssertFalse(npm.isWithinWakeSuppressionWindow(now: 1010.0))
+        XCTAssertFalse(npm.isWithinWakeSuppressionWindow(now: 1015.0))
+
+        npm.isPreventAutoplayOnWakeEnabled = false
+        XCTAssertFalse(npm.isWithinWakeSuppressionWindow(now: 1002.0))
+
+        npm.isPreventAutoplayOnWakeEnabled = true
+        XCTAssertTrue(npm.isWithinWakeSuppressionWindow(now: 1002.0))
+        npm.clearWakeSuppression()
+        XCTAssertEqual(npm.lastWakeUnlockTimestamp, 0)
+        XCTAssertFalse(npm.isWithinWakeSuppressionWindow(now: 1002.0))
+    }
 }

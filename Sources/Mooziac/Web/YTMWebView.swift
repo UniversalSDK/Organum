@@ -135,6 +135,7 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
     private var hasRestoredInitialPosition = false
     
     private var shouldRestoreSavedTime = false
+    private var suppressAutoplayAfterNextLoad = false
     public var autoPlayOnHomeLoad = false
 
     /// Whether the "stealth" compact-mode CSS (hides video/backgrounds, forces album art
@@ -1041,6 +1042,9 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
             guard let self = self else { return }
             Log.web.info("Reconnected to network, auto-reloading webview")
             self.hideOfflineOverlay()
+            if !NowPlayingManager.shared.currentState.isPlaying || NowPlayingManager.shared.isWithinWakeSuppressionWindow() {
+                self.suppressAutoplayAfterNextLoad = true
+            }
             self.reloadPlayerEngine()
         }
 
@@ -1138,6 +1142,9 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
     
     public func reloadPlayerEngine(forceHome: Bool = false) {
         NowPlayingManager.shared.switchToOnlineMode()
+        if !NowPlayingManager.shared.currentState.isPlaying || NowPlayingManager.shared.isWithinWakeSuppressionWindow() {
+            suppressAutoplayAfterNextLoad = true
+        }
         let currentUrl = webView.url?.absoluteString ?? ""
         if forceHome || !currentUrl.contains("music.youtube.com") {
             loadMusicHome()
@@ -1284,6 +1291,9 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
         if let finalUrlStr = targetUrlStr, let url = URL(string: finalUrlStr) {
             Log.web.info("Restoring last playing session track: \(url.absoluteString)")
             shouldRestoreSavedTime = true
+            if !NowPlayingManager.shared.isAutoPlayOnLaunchEnabled || NowPlayingManager.shared.isWithinWakeSuppressionWindow() {
+                suppressAutoplayAfterNextLoad = true
+            }
             webView.load(URLRequest(url: url))
         } else if let defaultUrl = URL(string: "https://music.youtube.com/") {
             shouldRestoreSavedTime = false
@@ -1299,6 +1309,20 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
         // input is gone. Reset the flag so Space doesn't stay locked out of
         // Play/Pause if a focusout was never fired for the old document.
         NowPlayingManager.shared.isWebTextFieldFocused = false
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if suppressAutoplayAfterNextLoad || NowPlayingManager.shared.isWithinWakeSuppressionWindow() {
+            let suppressJS = """
+            (function() {
+                window.__mooziacAutoplayPending = false;
+                window.__mooziacPlaybackSuppressed = true;
+                window.__mooziacBlockAutoplay = true;
+                window.__mooziacWakeSuppressUntil = Math.max(window.__mooziacWakeSuppressUntil || 0, Date.now() + 8000);
+            })();
+            """
+            webView.evaluateJavaScript(suppressJS, completionHandler: nil)
+        }
     }
     
     public func selectSongTab() {
@@ -1404,10 +1428,15 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
                 shouldRestoreSavedTime = false
                 let savedTime = UserDefaults.standard.double(forKey: "YTM_lastTime")
                 let vid = videoToRestoreOnLaunch
-                let autoPlayPref = UserDefaults.standard.object(forKey: "YTM_autoPlayOnLaunch") as? Bool ?? true
-                let wakeBlocked = NowPlayingManager.shared.isPreventAutoplayOnWakeEnabled &&
-                    (NowPlayingManager.shared.isSystemSleeping || NowPlayingManager.shared.isScreenLocked)
+                let autoPlayPref = NowPlayingManager.shared.isAutoPlayOnLaunchEnabled
+                let wakeBlocked = NowPlayingManager.shared.isWithinWakeSuppressionWindow()
                 let shouldResume = autoPlayPref && !wakeBlocked
+                if !shouldResume {
+                    suppressAutoplayAfterNextLoad = false
+                    if #available(macOS 12.0, *) {
+                        webView.pauseAllMediaPlayback()
+                    }
+                }
                 webView.evaluateJavaScript(buildRestorePlaybackJS(videoId: vid, targetTime: savedTime, resume: shouldResume), completionHandler: nil)
             }
         }
@@ -1423,6 +1452,12 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
             NowPlayingManager.shared.markTerminationRecoveryComplete()
             webView.evaluateJavaScript(buildRestorePlaybackJS(videoId: vid, targetTime: time, resume: resume), completionHandler: nil)
             Log.web.info("Recovery complete: player restored to normal working state")
+        } else if suppressAutoplayAfterNextLoad || NowPlayingManager.shared.isWithinWakeSuppressionWindow() {
+            suppressAutoplayAfterNextLoad = false
+            NowPlayingManager.shared.enforcePausedStateOnWake()
+            if #available(macOS 12.0, *) {
+                webView.pauseAllMediaPlayback()
+            }
         }
     }
     
@@ -1440,6 +1475,7 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
                 window.__mooziacAutoplayPending = true;
                 window.__mooziacPlaybackSuppressed = false;
                 window.__mooziacBlockAutoplay = false;
+                window.__mooziacWakeSuppressUntil = 0;
                 if (window.__mooziacAudioOutput && typeof window.__mooziacAudioOutput.prepare === 'function') {
                     window.__mooziacAudioOutput.prepare();
                 }
@@ -1447,6 +1483,7 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
                 window.__mooziacAutoplayPending = false;
                 window.__mooziacPlaybackSuppressed = true;
                 window.__mooziacBlockAutoplay = true;
+                window.__mooziacWakeSuppressUntil = Math.max(window.__mooziacWakeSuppressUntil || 0, Date.now() + 8000);
                 if (window.__mooziacAudioOutput && typeof window.__mooziacAudioOutput.stop === 'function') {
                     window.__mooziacAudioOutput.stop();
                 }
@@ -1529,7 +1566,7 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
         recoveryVideoId = UserDefaults.standard.string(forKey: "YTM_lastVideoId") ?? ""
         recoveryTime = UserDefaults.standard.double(forKey: "YTM_lastTime")
         recoveryResumePlayback = NowPlayingManager.shared.currentState.isPlaying
-        if NowPlayingManager.shared.isPreventAutoplayOnWakeEnabled && (NowPlayingManager.shared.isSystemSleeping || NowPlayingManager.shared.isScreenLocked) {
+        if NowPlayingManager.shared.isWithinWakeSuppressionWindow() {
             recoveryResumePlayback = false
         }
         Log.web.debug("Recovery snapshot: video=\(self.recoveryVideoId) time=\(self.recoveryTime)s wasPlaying=\(self.recoveryResumePlayback)")
