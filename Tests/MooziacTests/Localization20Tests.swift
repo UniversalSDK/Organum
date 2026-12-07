@@ -72,8 +72,18 @@ final class Localization20Tests: XCTestCase {
 
     func testLPickAndLTTranslateAndPersistAcrossAll20Languages() {
         let manager = LocalizationManager.shared
+        let savedDefault = UserDefaults.standard.object(forKey: LocalizationManager.defaultsKey)
         let original = manager.currentLanguage
-        defer { manager.currentLanguage = original }
+        // Ensure first loop iteration (.en) triggers didSet and persists even on clean EN runners
+        manager.currentLanguage = .cs
+        defer {
+            manager.currentLanguage = original
+            if let savedDefault {
+                UserDefaults.standard.set(savedDefault, forKey: LocalizationManager.defaultsKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: LocalizationManager.defaultsKey)
+            }
+        }
 
         var notificationCount = 0
         let token = NotificationCenter.default.addObserver(

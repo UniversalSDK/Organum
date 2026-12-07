@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     name: Build & Test Organum (macOS)
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -40,7 +40,7 @@ jobs:
           uname -m
 
       - name: Run Unit Tests
-        run: swift test --parallel
+        run: swift test
 
       - name: Build Universal Ad-Hoc Bundle (arm64 + x86_64)
         run: ./scripts/release_organum.sh --universal --ad-hoc --headless --skip-notarize

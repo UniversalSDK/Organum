@@ -74,7 +74,7 @@ final class PlaylistFileCodecTests: XCTestCase {
         let contents = try XCTUnwrap(String(data: data, encoding: .utf8))
 
         XCTAssertTrue(contents.hasPrefix("#EXTM3U\n#PLAYLIST:夜 Drive\n"))
-        XCTAssertTrue(contents.contains("#EXTINF:-1,Evening, live\n/Music/夜 song.m4a\n"))
+        XCTAssertTrue(contents.contains("#EXTINF:-1,Artist - Evening, live\n/Music/夜 song.m4a\n"))
     }
 
     func testJSONRejectsMalformedAndUnsupportedVersions() throws {
