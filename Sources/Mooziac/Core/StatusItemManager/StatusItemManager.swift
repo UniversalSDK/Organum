@@ -18,6 +18,18 @@ class StatusItemManager: NSObject {
     public private(set) var currentMode: AppPlaybackMode = .music
     
     private static let pinnedDefaultsKey = "YTM_isPlayerPinnedOnTop"
+    public static let menuBarTrackPillDefaultsKey = "Organum_menuBarTrackPillEnabled"
+    public var isMenuBarTrackPillEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: Self.menuBarTrackPillDefaultsKey) as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.menuBarTrackPillDefaultsKey)
+            refreshMenuBarTrackPill(for: NowPlayingManager.shared.currentState)
+        }
+    }
+
+    private var trackCapsuleView: MenuBarTrackCapsuleView?
+    private var cachedPillArtworkURL: String = ""
+    private var cachedPillArtworkImage: NSImage?
     
     private var globalEventMonitor: Any?
     private var localEventMonitor: Any?
@@ -54,6 +66,9 @@ class StatusItemManager: NSObject {
         setupStatusItem()
         setupPanel()
         observeEngineModeChanges()
+        NowPlayingManager.shared.addObserver { [weak self] state in
+            self?.refreshMenuBarTrackPill(for: state)
+        }
     }
 
     private func observeEngineModeChanges() {
@@ -91,6 +106,11 @@ class StatusItemManager: NSObject {
             ? L("Organum Music Player (Scroll to adjust volume)", "Organum — музыка (прокрутка регулирует громкость)")
             : L("Organum — Offline Mode (Scroll to adjust volume)", "Organum — офлайн-режим (прокрутка регулирует громкость)")
 
+        if currentMode == .youtube {
+            hideMenuBarTrackPill()
+            return
+        }
+
         if isOnline {
             restoreDefaultIcon(button)
         } else {
@@ -102,6 +122,81 @@ class StatusItemManager: NSObject {
                 restoreDefaultIcon(button)
             }
         }
+        refreshMenuBarTrackPill(for: NowPlayingManager.shared.currentState)
+    }
+
+    private func hideMenuBarTrackPill() {
+        trackCapsuleView?.stopAnimations()
+        trackCapsuleView?.isHidden = true
+        trackCapsuleView?.removeFromSuperview()
+        if let button = statusItem?.button, button.image == nil {
+            if currentMode == .youtube || NowPlayingManager.shared.engineMode == .online {
+                restoreDefaultIcon(button)
+            }
+        }
+        statusItem?.length = NSStatusItem.variableLength
+    }
+
+    public func refreshMenuBarTrackPill(for state: PlaybackState) {
+        guard let statusItem, let button = statusItem.button else { return }
+        let shouldShow = isMenuBarTrackPillEnabled
+            && currentMode == .music
+            && !state.title.isEmpty
+            && state.title != "Not Playing"
+
+        guard shouldShow else {
+            if trackCapsuleView != nil && trackCapsuleView?.superview != nil {
+                hideMenuBarTrackPill()
+            }
+            return
+        }
+
+        let capsule: MenuBarTrackCapsuleView
+        if let existing = trackCapsuleView {
+            capsule = existing
+        } else {
+            capsule = MenuBarTrackCapsuleView(frame: NSRect(x: 2, y: 1, width: 140, height: 20))
+            trackCapsuleView = capsule
+        }
+
+        var resolvedArt: NSImage? = nil
+        if NowPlayingManager.shared.engineMode == .offline,
+           let offlineTrack = NativeAudioPlayer.shared.currentTrack,
+           let thumb = AppArtworkHelper.shared.getCachedThumbnail(for: offlineTrack) {
+            resolvedArt = thumb
+        } else if !state.artworkUrl.isEmpty {
+            if cachedPillArtworkURL == state.artworkUrl, let cached = cachedPillArtworkImage {
+                resolvedArt = cached
+            } else if let url = URL(string: state.artworkUrl) {
+                let urlStr = state.artworkUrl
+                cachedPillArtworkURL = urlStr
+                cachedPillArtworkImage = nil
+                URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+                    guard let self, let data, let img = NSImage(data: data) else { return }
+                    DispatchQueue.main.async {
+                        guard self.cachedPillArtworkURL == urlStr else { return }
+                        self.cachedPillArtworkImage = img
+                        self.refreshMenuBarTrackPill(for: NowPlayingManager.shared.currentState)
+                    }
+                }.resume()
+            }
+        }
+
+        capsule.update(title: state.title, artist: state.artist, isPlaying: state.isPlaying, artwork: resolvedArt)
+        let pillWidth = capsule.preferredWidth
+        let buttonBoundsH = max(22.0, button.bounds.height)
+        let pillY = round((buttonBoundsH - 20.0) / 2.0)
+
+        button.image = nil
+        button.title = ""
+        capsule.isHidden = false
+        capsule.frame = NSRect(x: 2, y: pillY, width: pillWidth, height: 20)
+        if capsule.superview !== button {
+            button.addSubview(capsule)
+        }
+        statusItem.length = pillWidth + 4.0
+        button.toolTip = "\(MenuBarTrackCapsuleView.formattedTrackText(title: state.title, artist: state.artist)) — "
+            + L("Organum Music Player (Scroll to adjust volume)", "Organum — музыка (прокрутка регулирует громкость)")
     }
     
     public func playLaunchPopAnimation() {
@@ -512,6 +607,8 @@ class StatusItemManager: NSObject {
 
         // 2. Switch mode and animate icon smoothly to vertical
         currentMode = .youtube
+        NowPlayingManager.shared.syncSystemNowPlayingOwnership()
+        hideMenuBarTrackPill()
         animateMenuBarIcon(to: .youtube)
 
         // 3. Keep activation policy as .accessory so YouTube stays strictly in the menu bar with NO Dock icon
@@ -572,6 +669,7 @@ class StatusItemManager: NSObject {
 
     public func resumeMooziacFromYouTube() {
         currentMode = .music
+        NowPlayingManager.shared.syncSystemNowPlayingOwnership()
 
         // Animate icon smoothly back to horizontal
         animateMenuBarIcon(to: .music)
@@ -582,6 +680,7 @@ class StatusItemManager: NSObject {
         // Un-suppress playback flags and ensure play/pause button reflects paused state
         mainViewController.webViewContainer.webView.evaluateJavaScript("window.__mooziacPlaybackSuppressed = false; window.__mooziacBlockAutoplay = false;", completionHandler: nil)
         NowPlayingManager.shared.applyOptimisticPlayState(false)
+        refreshMenuBarTrackPill(for: NowPlayingManager.shared.currentState)
 
         // Restore player at the exact location it was in when YouTube was opened
         if wasPanelVisibleBeforeYouTube, let button = statusItem.button {
@@ -960,9 +1059,6 @@ class StatusItemManager: NSObject {
     public func showPanelFromExternalTrigger() {
         if let button = statusItem.button, !panel.isVisible {
             showPanel(button)
-        }
-        if !NowPlayingManager.shared.currentState.isPlaying {
-            NowPlayingManager.shared.play()
         }
     }
     

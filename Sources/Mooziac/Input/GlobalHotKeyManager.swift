@@ -134,23 +134,8 @@ public final class GlobalHotKeyManager {
         guard status == noErr else { return }
         
         // Register Carbon Hotkeys (Zero-overhead OS-level interrupt triggers):
-        // ID 1: Play/Pause (Space: 49)
-        // ID 2: Next Track (Right Arrow: 124)
-        // ID 3: Prev Track (Left Arrow: 123)
-        // ID 4: Like Track ('L': 37)
-        // ID 5: Toggle Player Window ('M': 46)
-        let shortcuts: [(UInt32, UInt32, UInt32)] = [
-            (49, UInt32(controlKey | optionKey), 1),
-            (49, UInt32(cmdKey | shiftKey), 1),
-            (124, UInt32(controlKey | optionKey), 2),
-            (124, UInt32(cmdKey | shiftKey), 2),
-            (123, UInt32(controlKey | optionKey), 3),
-            (123, UInt32(cmdKey | shiftKey), 3),
-            (37, UInt32(controlKey | optionKey), 4),
-            (37, UInt32(cmdKey | shiftKey), 4),
-            (46, UInt32(controlKey | optionKey), 5),
-            (46, UInt32(cmdKey | shiftKey), 5)
-        ]
+        // Safe Control+Option shortcuts only (avoid Cmd+Shift conflicts like Cmd+Shift+M / Cmd+Shift+Arrows / Cmd+Shift+L).
+        let shortcuts = Self.registeredCarbonShortcutModifiers
 
         for (code, flags, id) in shortcuts {
             var ref: EventHotKeyRef?
@@ -161,6 +146,14 @@ public final class GlobalHotKeyManager {
         }
     }
     
+    public static let registeredCarbonShortcutModifiers: [(UInt32, UInt32, UInt32)] = [
+        (49, UInt32(controlKey | optionKey), 1),
+        (124, UInt32(controlKey | optionKey), 2),
+        (123, UInt32(controlKey | optionKey), 3),
+        (37, UInt32(controlKey | optionKey), 4),
+        (46, UInt32(controlKey | optionKey), 5)
+    ]
+
     private func beginCarbonHoldSeekOrSkip(id: UInt32) {
         activeCarbonHoldTimer?.invalidate()
         activeCarbonHotKeyID = id
@@ -234,9 +227,8 @@ public final class GlobalHotKeyManager {
         guard isEnabled else { return false }
         let modifierFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let isControlOption = modifierFlags.contains([.control, .option])
-        let isCmdShift = modifierFlags.contains([.command, .shift])
-        
-        guard isControlOption || isCmdShift else { return false }
+
+        guard isControlOption else { return false }
         
         if GestureMappingManager.shared.isYouTubeMode {
             switch event.keyCode {

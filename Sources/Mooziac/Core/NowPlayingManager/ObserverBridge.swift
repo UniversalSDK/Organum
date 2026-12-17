@@ -173,6 +173,8 @@ extension NowPlayingManager {
                     });
                 } catch(e) {}
             }
+            window.__mooziacUpdateNowPlaying = updateNowPlaying;
+            window.updateNowPlaying = updateNowPlaying;
 
             function updateNowPlaying(force) {
                 try {
@@ -180,7 +182,17 @@ extension NowPlayingManager {
                     var isPlaying = false, currentTime = 0, duration = 0, playbackRate = 1.0;
                     var hasVideo = false;
                     if (video) {
-                        isPlaying = !video.paused && !video.ended && (video.readyState > 2 || window.__mooziacAutoplayPending === true);
+                        var wakeSuppressed = !!(window.__mooziacWakeSuppressUntil && Date.now() < window.__mooziacWakeSuppressUntil);
+                        var suppressed = !!(window.__mooziacPlaybackSuppressed || window.__mooziacBlockAutoplay || wakeSuppressed);
+                        var player = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
+                        var playerState = (player && typeof player.getPlayerState === 'function') ? player.getPlayerState() : -99;
+                        if (suppressed) {
+                            isPlaying = false;
+                        } else if (playerState === 1) {
+                            isPlaying = true;
+                        } else {
+                            isPlaying = !video.paused && !video.ended && (video.readyState >= 2 || window.__mooziacAutoplayPending === true);
+                        }
                         currentTime = video.currentTime || 0;
                         duration = video.duration || 0;
                         playbackRate = video.playbackRate || 1.0;
@@ -510,6 +522,8 @@ extension NowPlayingManager {
                     });
                 } catch(e) {}
             }
+            window.__mooziacUpdateNowPlaying = updateNowPlaying;
+            window.updateNowPlaying = updateNowPlaying;
             
             window.clickYTMElement = function(selectors) {
                 for (var s = 0; s < selectors.length; s++) {
@@ -593,6 +607,8 @@ extension NowPlayingManager {
                     });
                 } catch(e) {}
             }
+            window.__mooziacUpdateNowPlaying = updateNowPlaying;
+            window.updateNowPlaying = updateNowPlaying;
 
             window.__mooziacResetAudioQuality = function() {
                 lastOptimizedVideoId = "";

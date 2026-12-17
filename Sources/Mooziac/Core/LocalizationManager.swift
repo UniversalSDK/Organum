@@ -576,6 +576,9 @@ public final class LocalizationManager {
         "Listening History": "История прослушивания",
         "Player Settings": "Настройки плеера",
         "Playlists & Queue": "Плейлисты и очередь",
+        "Menu Bar Track Pill": "Капсула трека в трее",
+        "✓ Menu Bar Track Pill: On": "✓ Капсула трека в трее: Вкл",
+        "Menu Bar Track Pill: Off": "Капсула трека в трее: Выкл",
     ]
 
     private static let ukTable: [String: String] = [
@@ -896,6 +899,9 @@ public final class LocalizationManager {
         "Listening History": "Історія прослуховування",
         "Player Settings": "Налаштування плеєра",
         "Playlists & Queue": "Плейлисти та черга",
+        "Menu Bar Track Pill": "Капсула треку в треї",
+        "✓ Menu Bar Track Pill: On": "✓ Капсула треку в треї: Увімкн.",
+        "Menu Bar Track Pill: Off": "Капсула треку в треї: Вимкн.",
     ]
 
     private static let deTable: [String: String] = [
@@ -1216,6 +1222,9 @@ public final class LocalizationManager {
         "Listening History": "Wiedergabeverlauf",
         "Player Settings": "Player-Einstellungen",
         "Playlists & Queue": "Playlists & Warteschlange",
+        "Menu Bar Track Pill": "Menüleisten-Titelkapsel",
+        "✓ Menu Bar Track Pill: On": "✓ Menüleisten-Titelkapsel: Ein",
+        "Menu Bar Track Pill: Off": "Menüleisten-Titelkapsel: Aus",
     ]
 
     private static let frTable: [String: String] = [
@@ -1536,6 +1545,9 @@ public final class LocalizationManager {
         "Listening History": "Historique d'écoute",
         "Player Settings": "Réglages du lecteur",
         "Playlists & Queue": "Playlists et file d'attente",
+        "Menu Bar Track Pill": "Pilule du titre dans la barre",
+        "✓ Menu Bar Track Pill: On": "✓ Pilule du titre : Activée",
+        "Menu Bar Track Pill: Off": "Pilule du titre : Désactivée",
     ]
 
     private static let esTable: [String: String] = [
@@ -1856,6 +1868,9 @@ public final class LocalizationManager {
         "Listening History": "Historial de reproducción",
         "Player Settings": "Ajustes del reproductor",
         "Playlists & Queue": "Listas y cola",
+        "Menu Bar Track Pill": "Cápsula de pista en barra",
+        "✓ Menu Bar Track Pill: On": "✓ Cápsula en barra: Activada",
+        "Menu Bar Track Pill: Off": "Cápsula en barra: Desactivada",
     ]
 
     private static let itTable: [String: String] = [
@@ -2176,6 +2191,9 @@ public final class LocalizationManager {
         "Listening History": "Cronologia ascolti",
         "Player Settings": "Impostazioni lettore",
         "Playlists & Queue": "Playlist e coda",
+        "Menu Bar Track Pill": "Capsula brano nella barra",
+        "✓ Menu Bar Track Pill: On": "✓ Capsula brano: Attiva",
+        "Menu Bar Track Pill: Off": "Capsula brano: Disattiva",
     ]
 
     private static let ptTable: [String: String] = [
@@ -2496,6 +2514,9 @@ public final class LocalizationManager {
         "Listening History": "Histórico de reprodução",
         "Player Settings": "Configurações do player",
         "Playlists & Queue": "Playlists e fila",
+        "Menu Bar Track Pill": "Cápsula da faixa na barra",
+        "✓ Menu Bar Track Pill: On": "✓ Cápsula da faixa: Ligada",
+        "Menu Bar Track Pill: Off": "Cápsula da faixa: Desligada",
     ]
 
     private static let plTable: [String: String] = [
@@ -2816,6 +2837,9 @@ public final class LocalizationManager {
         "Listening History": "Historia odtwarzania",
         "Player Settings": "Ustawienia odtwarzacza",
         "Playlists & Queue": "Playlisty i kolejka",
+        "Menu Bar Track Pill": "Kapsułka utworu w pasku",
+        "✓ Menu Bar Track Pill: On": "✓ Kapsułka utworu: Włączona",
+        "Menu Bar Track Pill: Off": "Kapsułka utworu: Wyłączona",
     ]
 
     private static let nlTable: [String: String] = [
@@ -3136,6 +3160,9 @@ public final class LocalizationManager {
         "Listening History": "Luistergeschiedenis",
         "Player Settings": "Spelerinstellingen",
         "Playlists & Queue": "Afspeellijsten & wachtrij",
+        "Menu Bar Track Pill": "Trackcapsule in menubalk",
+        "✓ Menu Bar Track Pill: On": "✓ Trackcapsule: Aan",
+        "Menu Bar Track Pill: Off": "Trackcapsule: Uit",
     ]
 
     private static let trTable: [String: String] = [
@@ -3456,6 +3483,9 @@ public final class LocalizationManager {
         "Listening History": "Dinleme Geçmişi",
         "Player Settings": "Oynatıcı Ayarları",
         "Playlists & Queue": "Çalma Listeleri ve Sıra",
+        "Menu Bar Track Pill": "Menü Çubuğu Parça Kapsülü",
+        "✓ Menu Bar Track Pill: On": "✓ Parça Kapsülü: Açık",
+        "Menu Bar Track Pill: Off": "Parça Kapsülü: Kapalı",
     ]
 
     private static let jaTable: [String: String] = [
@@ -3776,6 +3806,9 @@ public final class LocalizationManager {
         "Listening History": "再生履歴",
         "Player Settings": "プレーヤー設定",
         "Playlists & Queue": "プレイリストとキュー",
+        "Menu Bar Track Pill": "メニューバー曲ピル表示",
+        "✓ Menu Bar Track Pill: On": "✓ メニューバー曲ピル: オン",
+        "Menu Bar Track Pill: Off": "メニューバー曲ピル: オフ",
     ]
 
     private static let koTable: [String: String] = [
@@ -4096,6 +4129,9 @@ public final class LocalizationManager {
         "Listening History": "재생 기록",
         "Player Settings": "플레이어 설정",
         "Playlists & Queue": "재생목록 및 대기열",
+        "Menu Bar Track Pill": "메뉴 막대 트랙 캡슐",
+        "✓ Menu Bar Track Pill: On": "✓ 메뉴 막대 트랙 캡슐: 켬",
+        "Menu Bar Track Pill: Off": "메뉴 막대 트랙 캡슐: 끔",
     ]
 
     private static let zhHansTable: [String: String] = [
@@ -4416,6 +4452,9 @@ public final class LocalizationManager {
         "Listening History": "播放历史",
         "Player Settings": "播放器设置",
         "Playlists & Queue": "播放列表与队列",
+        "Menu Bar Track Pill": "菜单栏曲目胶囊",
+        "✓ Menu Bar Track Pill: On": "✓ 菜单栏曲目胶囊：开",
+        "Menu Bar Track Pill: Off": "菜单栏曲目胶囊：关",
     ]
 
     private static let arTable: [String: String] = [
@@ -4736,6 +4775,9 @@ public final class LocalizationManager {
         "Listening History": "سجل الاستماع",
         "Player Settings": "إعدادات المشغل",
         "Playlists & Queue": "قوائم التشغيل وقائمة الانتظار",
+        "Menu Bar Track Pill": "كبسولة المسار في شريط القوائم",
+        "✓ Menu Bar Track Pill: On": "✓ كبسولة المسار: مفعّلة",
+        "Menu Bar Track Pill: Off": "كبسولة المسار: متوقفة",
     ]
 
     private static let hiTable: [String: String] = [
@@ -5056,6 +5098,9 @@ public final class LocalizationManager {
         "Listening History": "सुनने का इतिहास",
         "Player Settings": "प्लेयर सेटिंग्स",
         "Playlists & Queue": "प्लेलिस्ट और कतार",
+        "Menu Bar Track Pill": "मेनू बार ट्रैक कैप्सूल",
+        "✓ Menu Bar Track Pill: On": "✓ ट्रैक कैप्सूल: चालू",
+        "Menu Bar Track Pill: Off": "ट्रैक कैप्सूल: बंद",
     ]
 
     private static let viTable: [String: String] = [
@@ -5376,6 +5421,9 @@ public final class LocalizationManager {
         "Listening History": "Lịch sử nghe",
         "Player Settings": "Cài đặt trình phát",
         "Playlists & Queue": "Danh sách phát & Hàng chờ",
+        "Menu Bar Track Pill": "Viên nhộng bài hát thanh menu",
+        "✓ Menu Bar Track Pill: On": "✓ Viên nhộng thanh menu: Bật",
+        "Menu Bar Track Pill: Off": "Viên nhộng thanh menu: Tắt",
     ]
 
     private static let idTable: [String: String] = [
@@ -5696,6 +5744,9 @@ public final class LocalizationManager {
         "Listening History": "Riwayat Putar",
         "Player Settings": "Pengaturan Pemutar",
         "Playlists & Queue": "Playlist & Antrean",
+        "Menu Bar Track Pill": "Kapsul Lagu Bilah Menu",
+        "✓ Menu Bar Track Pill: On": "✓ Kapsul Bilah Menu: Nyala",
+        "Menu Bar Track Pill: Off": "Kapsul Bilah Menu: Mati",
     ]
 
     private static let svTable: [String: String] = [
@@ -6016,6 +6067,9 @@ public final class LocalizationManager {
         "Listening History": "Lyssningshistorik",
         "Player Settings": "Spelarinställningar",
         "Playlists & Queue": "Spellistor och kö",
+        "Menu Bar Track Pill": "Spårkapsel i menyraden",
+        "✓ Menu Bar Track Pill: On": "✓ Spårkapsel: På",
+        "Menu Bar Track Pill: Off": "Spårkapsel: Av",
     ]
 
     private static let csTable: [String: String] = [
@@ -6336,6 +6390,9 @@ public final class LocalizationManager {
         "Listening History": "Historie přehrávání",
         "Player Settings": "Nastavení přehrávače",
         "Playlists & Queue": "Playlisty a fronta",
+        "Menu Bar Track Pill": "Kapsle skladby v liště",
+        "✓ Menu Bar Track Pill: On": "✓ Kapsle skladby: Zapnuto",
+        "Menu Bar Track Pill: Off": "Kapsle skladby: Vypnuto",
     ]
 
 }

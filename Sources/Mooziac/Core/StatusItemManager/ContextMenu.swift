@@ -353,6 +353,20 @@ extension StatusItemManager {
         )
         quickMenu.addItem(pinRes.menuItem)
 
+        let pillRes = makeCapsuleToggleMenuItem(
+            title: L("Menu Bar Track Pill", "Капсула трека в трее"),
+            isOn: isMenuBarTrackPillEnabled,
+            onToggle: { [weak self] enabled in
+                self?.isMenuBarTrackPillEnabled = enabled
+                CenteredMenuBarLyricsWindowController.shared.showCustomTextOverlay(
+                    text: enabled
+                        ? L("✓ Menu Bar Track Pill: On", "✓ Капсула трека в трее: Вкл")
+                        : L("Menu Bar Track Pill: Off", "Капсула трека в трее: Выкл")
+                )
+            }
+        )
+        quickMenu.addItem(pillRes.menuItem)
+
         let focusAudioRes = makeCapsuleToggleMenuItem(
             title: L("Focus Audio"),
             isOn: AppVolumeManager.shared.isAppVolumeOnly,

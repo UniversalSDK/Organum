@@ -5,6 +5,14 @@ import MediaPlayer
 
 extension NowPlayingManager {
     func updateSystemNowPlayingInfo(_ state: PlaybackState, artwork: NSImage? = nil) {
+        guard engineMode == .offline else {
+            let center = MPNowPlayingInfoCenter.default()
+            if center.nowPlayingInfo != nil || center.playbackState != .stopped {
+                center.nowPlayingInfo = nil
+                center.playbackState = .stopped
+            }
+            return
+        }
         guard StatusItemManager.shared?.currentMode != .youtube,
               !state.title.isEmpty,
               state.title != "Not Playing" else {
@@ -192,6 +200,8 @@ extension NowPlayingManager {
 
         let js = """
         (function() {
+            setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 120);
+            setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 350);
             var video = document.querySelector('video');
             var player = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
             var playerState = (player && typeof player.getPlayerState === 'function') ? player.getPlayerState() : -99;
@@ -281,6 +291,8 @@ extension NowPlayingManager {
         }
         let js = """
         (function() {
+            setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 120);
+            setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 350);
             window.__mooziacAutoplayPending = false;
             window.__mooziacPlaybackSuppressed = true;
             window.__mooziacBlockAutoplay = true;
@@ -427,6 +439,8 @@ extension NowPlayingManager {
 
         let js = """
         (function() {
+            setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 120);
+            setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 350);
             window.__mooziacAutoplayPending = true;
             window.__mooziacPlaybackSuppressed = false;
             window.__mooziacBlockAutoplay = false;
@@ -1147,6 +1161,8 @@ extension NowPlayingManager {
     func adjustVolume(deltaPercent: Double) {
         let js = """
         (function() {
+            setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 120);
+            setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 350);
             var video = document.querySelector('video');
             if (video) {
                 var currentVol = video.volume || 1.0;

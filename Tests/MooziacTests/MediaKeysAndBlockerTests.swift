@@ -1,4 +1,6 @@
 import Foundation
+import Carbon
+import MediaPlayer
 import XCTest
 @testable import Mooziac
 
@@ -287,5 +289,67 @@ final class MediaKeysAndBlockerTests: XCTestCase {
         npm.clearWakeSuppression()
         XCTAssertEqual(npm.lastWakeUnlockTimestamp, 0)
         XCTAssertFalse(npm.isWithinWakeSuppressionWindow(now: 1002.0))
+    }
+
+    // MARK: - v1.4.4 Regressions (Hotkeys, Track Pill, Now Playing Ownership)
+
+    func testCarbonHotKeysDoNotRegisterCmdShiftShortcuts() {
+        let shortcuts = GlobalHotKeyManager.registeredCarbonShortcutModifiers
+        XCTAssertEqual(shortcuts.count, 5)
+        let forbiddenCmdShift = UInt32(cmdKey | shiftKey)
+        let expectedCtrlOpt = UInt32(controlKey | optionKey)
+        for (_, flags, _) in shortcuts {
+            XCTAssertNotEqual(flags, forbiddenCmdShift)
+            XCTAssertEqual(flags, expectedCtrlOpt)
+        }
+    }
+
+    func testMenuBarTrackPillDefaultsAndFormatting() {
+        let key = StatusItemManager.menuBarTrackPillDefaultsKey
+        let prev = UserDefaults.standard.object(forKey: key)
+        defer {
+            if let prev {
+                UserDefaults.standard.set(prev, forKey: key)
+            } else {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+
+        UserDefaults.standard.removeObject(forKey: key)
+        XCTAssertEqual(UserDefaults.standard.object(forKey: key) as? Bool ?? true, true)
+
+        XCTAssertEqual(
+            MenuBarTrackCapsuleView.formattedTrackText(title: "Once Upon a Time", artist: "Austin Farwell"),
+            "Once Upon a Time — Austin Farwell"
+        )
+        XCTAssertEqual(
+            MenuBarTrackCapsuleView.formattedTrackText(title: "  Solo Track  ", artist: " "),
+            "Solo Track"
+        )
+
+        let capsule = MenuBarTrackCapsuleView(frame: NSRect(x: 0, y: 0, width: 120, height: 20))
+        capsule.update(title: "Once Upon a Time", artist: "Austin Farwell", isPlaying: true, artwork: nil)
+        XCTAssertGreaterThanOrEqual(capsule.preferredWidth, 96.0)
+        XCTAssertLessThanOrEqual(capsule.preferredWidth, 224.0)
+        XCTAssertNil(capsule.hitTest(NSPoint(x: 10, y: 10)))
+        capsule.stopAnimations()
+    }
+
+    func testSystemNowPlayingOwnershipDisablesNativeCenterOnlineAndEnablesOffline() {
+        let npm = NowPlayingManager.shared
+        let prevMode = npm.engineMode
+        defer {
+            npm.engineMode = prevMode
+            npm.syncSystemNowPlayingOwnership()
+        }
+
+        npm.engineMode = .online
+        npm.syncSystemNowPlayingOwnership()
+        XCTAssertFalse(MPRemoteCommandCenter.shared().playCommand.isEnabled)
+        XCTAssertNil(MPNowPlayingInfoCenter.default().nowPlayingInfo)
+
+        npm.engineMode = .offline
+        npm.syncSystemNowPlayingOwnership()
+        XCTAssertTrue(MPRemoteCommandCenter.shared().playCommand.isEnabled)
     }
 }

@@ -6,7 +6,13 @@ class NowPlayingManager: NSObject, WKScriptMessageHandler {
     static let shared = NowPlayingManager()
     
     var currentState = PlaybackState()
-    var engineMode: PlaybackEngineMode = .online
+    var engineMode: PlaybackEngineMode = .online {
+        didSet {
+            if oldValue != engineMode {
+                syncSystemNowPlayingOwnership()
+            }
+        }
+    }
     var repeatMode: RepeatMode = .off
     var isShuffleActive: Bool = false
     var observers: [(PlaybackState) -> Void] = []
@@ -398,7 +404,17 @@ class NowPlayingManager: NSObject, WKScriptMessageHandler {
         }
     }
     public func setPanelVisibility(_ visible: Bool) {
-        evaluateJS("window.mooziacPanelVisible = \(visible ? "true" : "false"); if (window.mooziacPanelVisible && typeof updateNowPlaying === 'function') { updateNowPlaying(true); }")
+        if visible && engineMode == .offline {
+            currentState.isPlaying = NativeAudioPlayer.shared.isPlaying
+            notifyObservers(currentState)
+        }
+        evaluateJS("window.mooziacPanelVisible = \(visible ? "true" : "false"); if (window.mooziacPanelVisible && typeof window.__mooziacUpdateNowPlaying === 'function') { window.__mooziacUpdateNowPlaying(true); }")
+        if visible && engineMode == .online {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+                guard let self else { return }
+                self.evaluateJS("if (window.mooziacPanelVisible && typeof window.__mooziacUpdateNowPlaying === 'function') { window.__mooziacUpdateNowPlaying(true); }")
+            }
+        }
     }
 
     public func setLyricsActive(_ active: Bool) {
@@ -576,6 +592,28 @@ extension NowPlayingManager {
                     self?.rewind(seconds: 5.0)
                 }
                 return .success
+            }
+        }
+        syncSystemNowPlayingOwnership()
+    }
+
+    public func syncSystemNowPlayingOwnership() {
+        let enableNativeCenter = (engineMode == .offline) && (StatusItemManager.shared?.currentMode != .youtube)
+        let rcc = MPRemoteCommandCenter.shared()
+        rcc.playCommand.isEnabled = enableNativeCenter
+        rcc.pauseCommand.isEnabled = enableNativeCenter
+        rcc.togglePlayPauseCommand.isEnabled = enableNativeCenter
+        rcc.nextTrackCommand.isEnabled = enableNativeCenter
+        rcc.previousTrackCommand.isEnabled = enableNativeCenter
+        rcc.changePlaybackPositionCommand.isEnabled = enableNativeCenter
+        rcc.seekForwardCommand.isEnabled = enableNativeCenter
+        rcc.seekBackwardCommand.isEnabled = enableNativeCenter
+
+        if !enableNativeCenter {
+            let center = MPNowPlayingInfoCenter.default()
+            if center.nowPlayingInfo != nil || center.playbackState != .stopped {
+                center.nowPlayingInfo = nil
+                center.playbackState = .stopped
             }
         }
     }

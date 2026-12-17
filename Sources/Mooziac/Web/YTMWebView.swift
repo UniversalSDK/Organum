@@ -204,9 +204,10 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
             config.preferences.inactiveSchedulingPolicy = .none
         }
         config.preferences.setValue(false, forKey: "developerExtrasEnabled")
-        // Keep WebKit from registering a competing NowPlaying session so Harmonia 33's
-        // NowPlayingManager owns Control Center & MacBook hardware hold-to-seek directly.
-        config.preferences.setValue(false, forKey: "mediaSessionEnabled")
+        // Enable WebKit mediaSession so the WebContent process serves as the single
+        // macOS Now Playing session in online mode (artwork, artist, next/prev track),
+        // while NowPlayingManager activates MPNowPlayingInfoCenter only for offline mode.
+        config.preferences.setValue(true, forKey: "mediaSessionEnabled")
         
         // YouTube Ad Shield Bootstrap Script (atDocumentStart, mainFrameOnly):
         // Uses a Function.prototype.toString mask to remain undetected by YouTube's anti-adblock,
