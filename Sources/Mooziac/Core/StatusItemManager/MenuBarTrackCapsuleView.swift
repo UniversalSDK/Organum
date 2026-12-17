@@ -14,13 +14,13 @@ final class MenuBarTrackCapsuleView: NSView {
 
     public private(set) var preferredWidth: CGFloat = 120.0
 
-    private static let minWidth: CGFloat = 96.0
-    private static let maxWidth: CGFloat = 224.0
+    private static let minWidth: CGFloat = 76.0
+    private static let maxWidth: CGFloat = 136.0
     private static let capsuleHeight: CGFloat = 20.0
-    private static let horizontalPadding: CGFloat = 5.0
+    private static let horizontalPadding: CGFloat = 4.5
     private static let artworkSize: CGFloat = 14.0
-    private static let spacing: CGFloat = 5.0
-    private static let eqWidth: CGFloat = 14.0
+    private static let spacing: CGFloat = 4.0
+    private static let eqWidth: CGFloat = 12.0
     private static let eqHeight: CGFloat = 12.0
 
     private static let organumGold = NSColor(red: 222.0 / 255.0, green: 184.0 / 255.0, blue: 99.0 / 255.0, alpha: 1.0)
@@ -73,7 +73,7 @@ final class MenuBarTrackCapsuleView: NSView {
 
         eqHostView.wantsLayer = true
         let barW: CGFloat = 2.0
-        let barGap: CGFloat = 1.5
+        let barGap: CGFloat = 1.2
         for i in 0..<4 {
             let bar = CALayer()
             bar.cornerRadius = 1.0
@@ -115,15 +115,15 @@ final class MenuBarTrackCapsuleView: NSView {
         }
     }
 
-    public static func formattedTrackText(title: String, artist: String) -> String {
+    public static func formattedTrackText(title: String, artist: String, includeArtist: Bool = false) -> String {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanArtist = artist.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanArtist.isEmpty else { return cleanTitle }
+        guard includeArtist, !cleanArtist.isEmpty else { return cleanTitle }
         return "\(cleanTitle) — \(cleanArtist)"
     }
 
     public func update(title: String, artist: String, isPlaying: Bool, artwork: NSImage?) {
-        let displayText = Self.formattedTrackText(title: title, artist: artist)
+        let displayText = Self.formattedTrackText(title: title, artist: artist, includeArtist: false)
         if titleLabel.stringValue != displayText {
             titleLabel.stringValue = displayText
         }

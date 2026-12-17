@@ -320,6 +320,10 @@ final class MediaKeysAndBlockerTests: XCTestCase {
 
         XCTAssertEqual(
             MenuBarTrackCapsuleView.formattedTrackText(title: "Once Upon a Time", artist: "Austin Farwell"),
+            "Once Upon a Time"
+        )
+        XCTAssertEqual(
+            MenuBarTrackCapsuleView.formattedTrackText(title: "Once Upon a Time", artist: "Austin Farwell", includeArtist: true),
             "Once Upon a Time — Austin Farwell"
         )
         XCTAssertEqual(
@@ -329,8 +333,8 @@ final class MediaKeysAndBlockerTests: XCTestCase {
 
         let capsule = MenuBarTrackCapsuleView(frame: NSRect(x: 0, y: 0, width: 120, height: 20))
         capsule.update(title: "Once Upon a Time", artist: "Austin Farwell", isPlaying: true, artwork: nil)
-        XCTAssertGreaterThanOrEqual(capsule.preferredWidth, 96.0)
-        XCTAssertLessThanOrEqual(capsule.preferredWidth, 224.0)
+        XCTAssertGreaterThanOrEqual(capsule.preferredWidth, 76.0)
+        XCTAssertLessThanOrEqual(capsule.preferredWidth, 136.0)
         XCTAssertNil(capsule.hitTest(NSPoint(x: 10, y: 10)))
         capsule.stopAnimations()
     }

@@ -161,6 +161,15 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
             "window.__mooziacSetCompactMode && window.__mooziacSetCompactMode(\(enabled));",
             completionHandler: nil
         )
+        if !enabled {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
+                guard let self, !self.isCompactModeEnabled else { return }
+                self.webView.evaluateJavaScript(
+                    "window.__mooziacSetCompactMode && window.__mooziacSetCompactMode(false); window.dispatchEvent(new Event('resize'));",
+                    completionHandler: nil
+                )
+            }
+        }
     }
 
     public func setDrawerVideoModeEnabled(_ enabled: Bool) {
@@ -233,6 +242,21 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
                             value: patchedToString, writable: true, configurable: true
                         });
                     } catch(e) { Function.prototype.toString = patchedToString; }
+
+                    // Prevent YouTube Music from replacing macOS Next Track (⏭) with Seek +10s (↻10)
+                    // in Control Center / Now Playing on long videos or mixes.
+                    try {
+                        if (navigator.mediaSession && typeof navigator.mediaSession.setActionHandler === 'function') {
+                            var _origSetActionHandler = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+                            navigator.mediaSession.setActionHandler = mask(function setActionHandler(action, handler) {
+                                if (action === 'seekforward' || action === 'seekbackward') {
+                                    try { _origSetActionHandler(action, null); } catch(_) {}
+                                    return;
+                                }
+                                return _origSetActionHandler(action, handler);
+                            }, _origSetActionHandler);
+                        }
+                    } catch(e) {}
 
                     var AD_KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams', 'adPlacementConfig', 'adBreakParams', 'playerAdParams'];
                     function pruneObject(o, depth) {
@@ -819,9 +843,33 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
         html.mooziac-expanded ytmusic-responsive-list-item-renderer:hover {
             background: rgba(255, 255, 255, 0.07) !important;
         }
+        html.mooziac-expanded ytmusic-app-layout {
+            --ytmusic-player-bar-height: 72px !important;
+        }
         html.mooziac-expanded ytmusic-player-bar {
-            background: rgba(18, 20, 28, 0.90) !important;
-            border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+            display: grid !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            position: fixed !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100% !important;
+            height: 72px !important;
+            min-height: 72px !important;
+            transform: none !important;
+            z-index: 999 !important;
+            overflow: visible !important;
+            background: rgba(18, 20, 28, 0.94) !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
+        }
+        html.mooziac-expanded ytmusic-player-bar #left-controls,
+        html.mooziac-expanded ytmusic-player-bar .left-controls,
+        html.mooziac-expanded ytmusic-player-bar .middle-controls,
+        html.mooziac-expanded ytmusic-player-bar .right-controls,
+        html.mooziac-expanded ytmusic-player-bar #play-pause-button {
+            visibility: visible !important;
+            opacity: 1 !important;
         }
         /* Make bottom progress bar easy to click and drag directly at any time */
         html.mooziac-expanded ytmusic-player-bar #progress-bar {
@@ -838,7 +886,7 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
             margin: 0 !important;
             padding: 0 !important;
             cursor: pointer !important;
-            z-index: 60 !important;
+            z-index: 1001 !important;
             pointer-events: auto !important;
             display: block !important;
             opacity: 1 !important;
@@ -912,6 +960,13 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
                 if (!enabled) {
                     document.documentElement.classList.remove('mooziac-drawer-video');
                     document.documentElement.classList.remove('mooziac-drawer-has-video');
+                    try {
+                        var pb = document.querySelector('ytmusic-player-bar');
+                        if (pb && pb.hasAttribute('hidden')) {
+                            pb.removeAttribute('hidden');
+                        }
+                        window.dispatchEvent(new Event('resize'));
+                    } catch(_) {}
                 }
             };
             function checkDrawerVideo() {

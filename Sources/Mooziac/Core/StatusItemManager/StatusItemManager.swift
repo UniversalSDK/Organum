@@ -195,7 +195,7 @@ class StatusItemManager: NSObject {
             button.addSubview(capsule)
         }
         statusItem.length = pillWidth + 4.0
-        button.toolTip = "\(MenuBarTrackCapsuleView.formattedTrackText(title: state.title, artist: state.artist)) — "
+        button.toolTip = "\(MenuBarTrackCapsuleView.formattedTrackText(title: state.title, artist: state.artist, includeArtist: true)) — "
             + L("Organum Music Player (Scroll to adjust volume)", "Organum — музыка (прокрутка регулирует громкость)")
     }
     
