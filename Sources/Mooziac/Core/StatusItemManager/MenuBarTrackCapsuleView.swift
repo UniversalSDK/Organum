@@ -150,11 +150,11 @@ final class MenuBarTrackCapsuleView: NSView {
         isDark: Bool
     ) -> (image: NSImage, width: CGFloat) {
         let displayText = formattedTrackText(title: title, artist: artist, includeArtist: false)
-        let width = preferredWidth(for: title, artist: artist)
+        let width = ceil(preferredWidth(for: title, artist: artist))
         let height = statusBarHeight
 
         let scale = 2
-        let pixelsWide = max(2, Int(ceil(width)) * scale)
+        let pixelsWide = max(2, Int(width) * scale)
         let pixelsHigh = Int(height) * scale
 
         guard let rep = NSBitmapImageRep(
@@ -178,13 +178,11 @@ final class MenuBarTrackCapsuleView: NSView {
         if let graphicsContext = NSGraphicsContext(bitmapImageRep: rep) {
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = graphicsContext
-            let cg = graphicsContext.cgContext
-            cg.scaleBy(x: CGFloat(pixelsWide) / width, y: CGFloat(pixelsHigh) / height)
 
-            // 1. Capsule background & 0.5pt border
+            // 1. Capsule background & 0.75pt border (NSGraphicsContext(bitmapImageRep:) already applies 2x scale)
             let pillY = round((height - capsuleHeight) / 2.0)
-            let pillRect = NSRect(x: 0.25, y: pillY + 0.25, width: width - 0.5, height: capsuleHeight - 0.5)
-            let pillPath = NSBezierPath(roundedRect: pillRect, xRadius: capsuleHeight / 2.0, yRadius: capsuleHeight / 2.0)
+            let pillRect = NSRect(x: 0.5, y: pillY + 0.5, width: width - 1.0, height: capsuleHeight - 1.0)
+            let pillPath = NSBezierPath(roundedRect: pillRect, xRadius: (capsuleHeight - 1.0) / 2.0, yRadius: (capsuleHeight - 1.0) / 2.0)
 
             let bgColor = isDark ? NSColor(white: 0.08, alpha: 0.78) : NSColor(white: 0.12, alpha: 0.12)
             let borderColor = isDark ? NSColor(white: 1.0, alpha: 0.16) : NSColor(white: 0.0, alpha: 0.14)
@@ -196,7 +194,7 @@ final class MenuBarTrackCapsuleView: NSView {
             bgColor.setFill()
             pillPath.fill()
             borderColor.setStroke()
-            pillPath.lineWidth = 0.5
+            pillPath.lineWidth = 0.75
             pillPath.stroke()
 
             // 2. Left 14x14 rounded-rect artwork thumbnail
@@ -225,11 +223,9 @@ final class MenuBarTrackCapsuleView: NSView {
                 NSBezierPath(roundedRect: barRect, xRadius: 1.0, yRadius: 1.0).fill()
             }
 
-            // 4. Middle tail-truncated track title
+            // 4. Middle tail-truncated track title centered vertically
             let textX = artRect.maxX + spacing
             let textW = max(20.0, eqX - spacing - textX)
-            let textH: CGFloat = 15.0
-            let textY = round((height - textH) / 2.0) - 0.5
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineBreakMode = .byTruncatingTail
             paragraph.alignment = .left
@@ -238,10 +234,12 @@ final class MenuBarTrackCapsuleView: NSView {
                 .foregroundColor: textColor,
                 .paragraphStyle: paragraph
             ]
+            let textSize = (displayText as NSString).size(withAttributes: attrs)
+            let textH = ceil(textSize.height)
+            let textY = floor((height - textH) / 2.0) + 0.5
             (displayText as NSString).draw(
-                with: NSRect(x: textX, y: textY, width: textW, height: textH),
-                options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
-                attributes: attrs
+                in: NSRect(x: textX, y: textY, width: textW, height: textH),
+                withAttributes: attrs
             )
 
             NSGraphicsContext.restoreGraphicsState()

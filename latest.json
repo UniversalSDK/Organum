@@ -1,13 +1,13 @@
 {
-  "version": "1.4.8",
-  "build": 48,
-  "releaseDate": "2026-12-17T19:42:02Z",
+  "version": "1.4.9",
+  "build": 49,
+  "releaseDate": "2026-12-17T20:23:29Z",
   "downloadUrl": "https://organum.33rd.pro/Organum.dmg",
   "zipUrl": "https://organum.33rd.pro/Organum.zip",
-  "githubDownloadUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.4.8/Organum.dmg",
-  "githubZipUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.4.8/Organum.zip",
-  "sha256": "22d04fc172989d64e0b7cb6f584090803f3b8b176924b89af7808e9ba1c8d0d2",
-  "zipSha256": "eaa2bf08c4964435df9e7625d2a6a706d34ec157df38ff848e91204660cd7053",
-  "releaseNotes": "Organum v1.4.8: Eliminated menu bar NSStatusItem replicant CPU spin loop (~86% -> <1% idle), bounded artwork caches, and reduced WebKit/timer background overhead.",
+  "githubDownloadUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.4.9/Organum.dmg",
+  "githubZipUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.4.9/Organum.zip",
+  "sha256": "c3b8035cf2741f8cf2721cd655e4bde066707580be69135178983f558e2caac2",
+  "zipSha256": "fa3c49514643505e2eb654ad3e799a3d85d78d29322fa81e12d7f9af937df01c",
+  "releaseNotes": "Organum v1.4.9: Fixed menu bar track pill 2x Retina scaling and alignment (zero clipping, crisp 2x rendering, 0% idle CPU).",
   "minOS": "13.0"
 }

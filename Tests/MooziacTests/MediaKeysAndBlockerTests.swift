@@ -364,7 +364,8 @@ final class MediaKeysAndBlockerTests: XCTestCase {
         XCTAssertFalse(StatusItemManager.isDoubleClick(clickCount: 1, elapsedSincePreviousClick: 0.45))
     }
 
-    func testMenuBarPillRendersStaticRetinaBitmapWithoutSubviews() {
+    func testMenuBarPillRendersStaticRetinaBitmapWithoutSubviews() throws {
+        let dumpDir = ProcessInfo.processInfo.environment["ORGANUM_DUMP_PILL_DIR"]
         for isDark in [true, false] {
             for isPlaying in [true, false] {
                 let rendered = MenuBarTrackCapsuleView.renderPillImage(
@@ -379,10 +380,37 @@ final class MediaKeysAndBlockerTests: XCTestCase {
                 XCTAssertFalse(rendered.image.isTemplate)
                 XCTAssertEqual(rendered.image.size.width, rendered.width, accuracy: 0.1)
                 XCTAssertEqual(rendered.image.size.height, 22.0, accuracy: 0.1)
-                let bitmapRep = rendered.image.representations.first as? NSBitmapImageRep
-                XCTAssertNotNil(bitmapRep)
-                XCTAssertEqual(bitmapRep?.pixelsWide, Int(ceil(rendered.width)) * 2)
-                XCTAssertEqual(bitmapRep?.pixelsHigh, 44)
+                let bitmapRep = try XCTUnwrap(rendered.image.representations.first as? NSBitmapImageRep)
+                XCTAssertEqual(bitmapRep.pixelsWide, Int(ceil(rendered.width)) * 2)
+                XCTAssertEqual(bitmapRep.pixelsHigh, 44)
+
+                // Verify capsule fits strictly inside the bitmap with no 2x double-scaling or clipping:
+                // 1. Corners outside the rounded 20pt capsule (and 1pt top/bottom margin) must be transparent.
+                XCTAssertEqual(bitmapRep.colorAt(x: 0, y: 0)?.alphaComponent ?? 1.0, 0.0, accuracy: 0.01)
+                XCTAssertEqual(bitmapRep.colorAt(x: bitmapRep.pixelsWide - 1, y: 0)?.alphaComponent ?? 1.0, 0.0, accuracy: 0.01)
+                XCTAssertEqual(bitmapRep.colorAt(x: 0, y: bitmapRep.pixelsHigh - 1)?.alphaComponent ?? 1.0, 0.0, accuracy: 0.01)
+                XCTAssertEqual(bitmapRep.colorAt(x: bitmapRep.pixelsWide - 1, y: bitmapRep.pixelsHigh - 1)?.alphaComponent ?? 1.0, 0.0, accuracy: 0.01)
+                // 2. Center inside the capsule body and right cap must be non-transparent.
+                XCTAssertGreaterThan(bitmapRep.colorAt(x: bitmapRep.pixelsWide / 2, y: bitmapRep.pixelsHigh / 2)?.alphaComponent ?? 0.0, 0.05)
+                XCTAssertGreaterThan(bitmapRep.colorAt(x: bitmapRep.pixelsWide - 6, y: bitmapRep.pixelsHigh / 2)?.alphaComponent ?? 0.0, 0.05)
+                // 3. Equalizer area on the right (x ≈ width - 8pt -> pixelsWide - 16) must contain visible bar pixels when playing.
+                if isPlaying {
+                    let eqCenterX = bitmapRep.pixelsWide - 17
+                    let eqColor = bitmapRep.colorAt(x: eqCenterX, y: bitmapRep.pixelsHigh / 2)
+                    XCTAssertNotNil(eqColor)
+                    XCTAssertGreaterThan(eqColor?.alphaComponent ?? 0.0, 0.5)
+                }
+
+                if let dumpDir, (isDark || isPlaying) {
+                    let modeStr = isDark ? "dark" : "light"
+                    let playStr = isPlaying ? "playing" : "paused"
+                    if !(modeStr == "light" && playStr == "paused"),
+                       let pngData = bitmapRep.representation(using: .png, properties: [:]) {
+                        let outURL = URL(fileURLWithPath: dumpDir)
+                            .appendingPathComponent("pill_\(modeStr)_\(playStr).png")
+                        try pngData.write(to: outURL)
+                    }
+                }
             }
         }
     }

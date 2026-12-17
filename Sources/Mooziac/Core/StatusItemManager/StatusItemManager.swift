@@ -149,6 +149,7 @@ class StatusItemManager: NSObject {
         pillArtworkTask?.cancel()
         pillArtworkTask = nil
         if let button = statusItem?.button {
+            button.imageScaling = .scaleNone
             button.imagePosition = .imageOnly
             if currentMode == .youtube {
                 restoreYouTubeRotatedIcon(button)
@@ -234,8 +235,9 @@ class StatusItemManager: NSObject {
             artwork: resolvedArt,
             isDark: isDark
         )
-        let targetLength = rendered.width + 4.0
+        let targetLength = rendered.width + 8.0
 
+        button.imageScaling = .scaleNone
         button.imagePosition = .imageOnly
         button.image = rendered.image
         if !button.title.isEmpty { button.title = "" }
