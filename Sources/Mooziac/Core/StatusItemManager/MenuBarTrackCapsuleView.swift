@@ -194,6 +194,16 @@ final class MenuBarTrackCapsuleView: NSView {
         eqTimer = nil
     }
 
+    public func animateTapFeedback() {
+        guard let layer else { return }
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 0.55
+        pulse.toValue = 1.0
+        pulse.duration = 0.16
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(pulse, forKey: "tapPulse")
+    }
+
     private func layoutEqBars(heights: [CGFloat], animated: Bool) {
         let maxBarH = Self.eqHeight - 2.0
         CATransaction.begin()

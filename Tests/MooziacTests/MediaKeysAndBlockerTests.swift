@@ -356,4 +356,11 @@ final class MediaKeysAndBlockerTests: XCTestCase {
         npm.syncSystemNowPlayingOwnership()
         XCTAssertTrue(MPRemoteCommandCenter.shared().playCommand.isEnabled)
     }
+
+    func testStatusItemDoubleClickDetection() {
+        XCTAssertFalse(StatusItemManager.isDoubleClick(clickCount: 1, elapsedSincePreviousClick: 1.0))
+        XCTAssertTrue(StatusItemManager.isDoubleClick(clickCount: 2, elapsedSincePreviousClick: 0.5))
+        XCTAssertTrue(StatusItemManager.isDoubleClick(clickCount: 1, elapsedSincePreviousClick: 0.20))
+        XCTAssertFalse(StatusItemManager.isDoubleClick(clickCount: 1, elapsedSincePreviousClick: 0.45))
+    }
 }

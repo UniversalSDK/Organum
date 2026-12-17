@@ -31,6 +31,14 @@ class StatusItemManager: NSObject {
     private var cachedPillArtworkURL: String = ""
     private var cachedPillArtworkImage: NSImage?
     private var lastPillRenderKey: String = ""
+
+    public static let statusItemDoubleClickWindow: TimeInterval = 0.28
+    private var pendingSingleClickWorkItem: DispatchWorkItem?
+    private var lastStatusBarLeftClickTime: TimeInterval = 0
+
+    public static func isDoubleClick(clickCount: Int, elapsedSincePreviousClick: TimeInterval) -> Bool {
+        return clickCount >= 2 || (elapsedSincePreviousClick > 0 && elapsedSincePreviousClick <= statusItemDoubleClickWindow)
+    }
     
     private var globalEventMonitor: Any?
     private var localEventMonitor: Any?
@@ -564,14 +572,44 @@ class StatusItemManager: NSObject {
         }
 
         if event?.type == .rightMouseUp || event?.type == .rightMouseDown {
+            pendingSingleClickWorkItem?.cancel()
+            pendingSingleClickWorkItem = nil
+            lastStatusBarLeftClickTime = 0
             showContextMenu(sender)
         } else {
-            // NSStatusBarButton sends a second action for a double-click. Treat
-            // that as part of the first click so a double-click can't undo the
-            // hide/show toggle.
-            if event?.clickCount == 2 { return }
-            togglePanel(sender)
+            let now = CACurrentMediaTime()
+            let elapsed = lastStatusBarLeftClickTime > 0 ? (now - lastStatusBarLeftClickTime) : .greatestFiniteMagnitude
+            let clickCount = event?.clickCount ?? 1
+
+            if Self.isDoubleClick(clickCount: clickCount, elapsedSincePreviousClick: elapsed) {
+                pendingSingleClickWorkItem?.cancel()
+                pendingSingleClickWorkItem = nil
+                lastStatusBarLeftClickTime = 0
+                handleDoubleClickPlayPause()
+                return
+            }
+
+            lastStatusBarLeftClickTime = now
+            pendingSingleClickWorkItem?.cancel()
+            let work = DispatchWorkItem { [weak self, weak sender] in
+                guard let self, let sender else { return }
+                self.pendingSingleClickWorkItem = nil
+                self.togglePanel(sender)
+            }
+            pendingSingleClickWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24, execute: work)
         }
+    }
+
+    private func handleDoubleClickPlayPause() {
+        let targetPlaying = !NowPlayingManager.shared.currentState.isPlaying
+        NowPlayingManager.shared.togglePlayPause()
+        trackCapsuleView?.animateTapFeedback()
+        CenteredMenuBarLyricsWindowController.shared.showCustomTextOverlay(
+            text: targetPlaying
+                ? L("▶ Playing", "▶ Воспроизведение")
+                : L("⏸ Paused", "⏸ Пауза")
+        )
     }
 
     public func animateMenuBarIcon(to mode: AppPlaybackMode) {

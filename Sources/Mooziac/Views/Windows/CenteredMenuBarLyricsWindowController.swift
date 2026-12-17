@@ -72,7 +72,16 @@ public class CenteredMenuBarLyricsWindowController: NSWindowController {
 
     private func setupUI() {
         guard let window = window else { return }
-        let contentView = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 22))
+        let contentView = DoubleClickOverlayContentView(frame: NSRect(x: 0, y: 0, width: 280, height: 22))
+        contentView.onDoubleClick = {
+            let targetPlaying = !NowPlayingManager.shared.currentState.isPlaying
+            NowPlayingManager.shared.togglePlayPause()
+            CenteredMenuBarLyricsWindowController.shared.showCustomTextOverlay(
+                text: targetPlaying
+                    ? L("▶ Playing", "▶ Воспроизведение")
+                    : L("⏸ Paused", "⏸ Пауза")
+            )
+        }
         window.contentView = contentView
 
         containerView.translatesAutoresizingMaskIntoConstraints = false
@@ -448,5 +457,17 @@ public class CenteredMenuBarLyricsWindowController: NSWindowController {
 
     public func toggleOverlay() {
         isEnabled.toggle()
+    }
+}
+
+private final class DoubleClickOverlayContentView: NSView {
+    var onDoubleClick: (() -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount >= 2 {
+            onDoubleClick?()
+        } else {
+            super.mouseDown(with: event)
+        }
     }
 }
