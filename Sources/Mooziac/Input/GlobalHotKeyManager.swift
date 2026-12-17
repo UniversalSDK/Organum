@@ -158,11 +158,13 @@ public final class GlobalHotKeyManager {
         activeCarbonHoldTimer?.invalidate()
         activeCarbonHotKeyID = id
         didTriggerCarbonHoldSeek = false
-        activeCarbonHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.32, repeats: false) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.32, repeats: false) { [weak self] _ in
             guard let self = self, self.activeCarbonHotKeyID == id else { return }
             self.didTriggerCarbonHoldSeek = true
             NowPlayingManager.shared.startHoldSeek(forward: id == 2)
         }
+        RunLoop.main.add(timer, forMode: .common)
+        activeCarbonHoldTimer = timer
     }
 
     private func endCarbonHoldSeekOrSkip(id: UInt32) {
@@ -547,11 +549,13 @@ public final class GlobalHotKeyManager {
                 self.activeMediaKeyHoldTimer?.invalidate()
                 self.activeMediaKeyCode = keyCode
                 self.didTriggerMediaKeyHoldSeek = false
-                self.activeMediaKeyHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.34, repeats: false) { [weak self] _ in
+                let timer = Timer(timeInterval: 0.34, repeats: false) { [weak self] _ in
                     guard let self = self, self.activeMediaKeyCode == keyCode else { return }
                     self.didTriggerMediaKeyHoldSeek = true
                     actions.musicStartHoldSeek(forward)
                 }
+                RunLoop.main.add(timer, forMode: .common)
+                self.activeMediaKeyHoldTimer = timer
             } else if isUp, self.activeMediaKeyCode == keyCode {
                 self.activeMediaKeyHoldTimer?.invalidate()
                 self.activeMediaKeyHoldTimer = nil

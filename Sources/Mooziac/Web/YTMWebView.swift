@@ -198,6 +198,65 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
     private var recoveryResumePlayback = false
     private var recoveryWatchdog: DispatchWorkItem?
     
+    public static let expandedPlayerHoldSeekJS = """
+    if (!window.__mooziacPlayerBarHoldSeekBound) {
+        window.__mooziacPlayerBarHoldSeekBound = true;
+        var holdSeekTimer = null;
+        var didHoldSeek = false;
+        var suppressSkipClickUntil = 0;
+
+        function clearHoldSeekState() {
+            if (holdSeekTimer !== null) {
+                clearTimeout(holdSeekTimer);
+                holdSeekTimer = null;
+            }
+            if (didHoldSeek) {
+                didHoldSeek = false;
+                suppressSkipClickUntil = Date.now() + 450;
+                try {
+                    window.webkit.messageHandlers.nowPlayingHandler.postMessage({
+                        event: 'stopHoldSeek'
+                    });
+                } catch(e) {}
+            }
+        }
+
+        document.addEventListener('mousedown', function(e) {
+            if (e.button !== 0 || !e.target || !e.target.closest) return;
+            var btn = e.target.closest('ytmusic-player-bar .next-button, ytmusic-player-bar .previous-button');
+            if (!btn) return;
+            var isNext = !!btn.closest('.next-button');
+            clearHoldSeekState();
+            holdSeekTimer = setTimeout(function() {
+                holdSeekTimer = null;
+                didHoldSeek = true;
+                try {
+                    window.webkit.messageHandlers.nowPlayingHandler.postMessage({
+                        event: 'startHoldSeek',
+                        forward: isNext
+                    });
+                } catch(err) {}
+            }, 340);
+        }, true);
+
+        window.addEventListener('mouseup', clearHoldSeekState, true);
+        window.addEventListener('blur', clearHoldSeekState, true);
+        document.addEventListener('mouseleave', clearHoldSeekState, true);
+        document.addEventListener('pointercancel', clearHoldSeekState, true);
+
+        document.addEventListener('click', function(e) {
+            if (Date.now() < suppressSkipClickUntil && e.target && e.target.closest) {
+                var btn = e.target.closest('ytmusic-player-bar .next-button, ytmusic-player-bar .previous-button');
+                if (btn) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    e.stopPropagation();
+                }
+            }
+        }, true);
+    }
+    """
+
     private static func makeWebViewConfiguration() -> WKWebViewConfiguration {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = WKWebsiteDataStore.default()
@@ -1092,6 +1151,7 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
                     }
                 }, true);
             }
+            \(expandedPlayerHoldSeekJS)
             """,
             injectionTime: .atDocumentEnd,
             forMainFrameOnly: true

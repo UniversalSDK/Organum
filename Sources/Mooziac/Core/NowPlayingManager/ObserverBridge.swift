@@ -948,6 +948,33 @@ extension NowPlayingManager {
         Log.playback.debug("No active playlist context — letting YouTube Music naturally play next suggestion")
     }
 
+    @discardableResult
+    func handleHoldSeekMessage(
+        event: String,
+        forward: Bool,
+        onStart: ((Bool) -> Void)? = nil,
+        onStop: (() -> Void)? = nil
+    ) -> Bool {
+        switch event {
+        case "startHoldSeek":
+            if let onStart {
+                onStart(forward)
+            } else {
+                startHoldSeek(forward: forward)
+            }
+            return true
+        case "stopHoldSeek":
+            if let onStop {
+                onStop()
+            } else {
+                stopHoldSeek()
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "nowPlayingHandler",
               let dict = message.body as? [String: Any] else { return }
@@ -971,9 +998,14 @@ extension NowPlayingManager {
 
         // Handle focus-state changes so native keyDown interception (Space -> Play/Pause,
         // arrow-key seek, etc.) knows to stand down while the user types into a web input.
-        if let event = dict["event"] as? String, event == "focusChanged" {
-            isWebTextFieldFocused = (dict["isTextField"] as? Bool) ?? false
-            return
+        if let event = dict["event"] as? String {
+            if event == "focusChanged" {
+                isWebTextFieldFocused = (dict["isTextField"] as? Bool) ?? false
+                return
+            }
+            if handleHoldSeekMessage(event: event, forward: (dict["forward"] as? Bool) ?? true) {
+                return
+            }
         }
 
         let isAd = (dict["isAd"] as? Bool) ?? false

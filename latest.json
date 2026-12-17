@@ -1,13 +1,13 @@
 {
-  "version": "1.5.0",
-  "build": 50,
-  "releaseDate": "2026-12-17T22:27:47Z",
+  "version": "1.5.1",
+  "build": 51,
+  "releaseDate": "2026-12-17T22:43:48Z",
   "downloadUrl": "https://organum.33rd.pro/Organum.dmg",
   "zipUrl": "https://organum.33rd.pro/Organum.zip",
-  "githubDownloadUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.5.0/Organum.dmg",
-  "githubZipUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.5.0/Organum.zip",
-  "sha256": "08f3052dfc70b810e20edfc1486a57aaef287804791b39a5c1f98c99b3870bd0",
-  "zipSha256": "3b86f8b89d83105445e63b7a667aa3d206c8ee125c89d52e843a452af152a6f1",
-  "releaseNotes": "Organum v1.5.0: Hold-to-Seek (+/-5s audible scrub + haptic + top time HUD) on mini-player Previous/Next buttons & hardware keys.",
+  "githubDownloadUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.5.1/Organum.dmg",
+  "githubZipUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.5.1/Organum.zip",
+  "sha256": "9e44d795b60836fc71dd1e49e767bad8be5f360934945241a314a2f95389c5ef",
+  "zipSha256": "d15f06669d7fcd4550b25054c219ef877e273ff5e7d9951e2b73a514dee3e090",
+  "releaseNotes": "Organum v1.5.1: Added press-and-hold Hold-to-Seek to expanded YouTube Music player bar Next/Previous buttons and .common RunLoop scheduling for hardware media key timers.",
   "minOS": "13.0"
 }

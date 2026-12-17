@@ -464,4 +464,36 @@ final class MediaKeysAndBlockerTests: XCTestCase {
         XCTAssertTrue(started)
         XCTAssertTrue(ended)
     }
+
+    func testExpandedPlayerBarHoldSeekScriptAndBridgeMessages() {
+        let js = YTMWebViewContainer.expandedPlayerHoldSeekJS
+        XCTAssertTrue(js.contains("__mooziacPlayerBarHoldSeekBound"))
+        XCTAssertTrue(js.contains("ytmusic-player-bar .next-button"))
+        XCTAssertTrue(js.contains("startHoldSeek"))
+        XCTAssertTrue(js.contains("stopHoldSeek"))
+        XCTAssertTrue(js.contains("suppressSkipClickUntil"))
+
+        let npm = NowPlayingManager.shared
+        var log: [String] = []
+        XCTAssertTrue(npm.handleHoldSeekMessage(
+            event: "startHoldSeek",
+            forward: true,
+            onStart: { log.append("start:\($0)") },
+            onStop: { log.append("stop") }
+        ))
+        XCTAssertTrue(npm.handleHoldSeekMessage(
+            event: "startHoldSeek",
+            forward: false,
+            onStart: { log.append("start:\($0)") },
+            onStop: { log.append("stop") }
+        ))
+        XCTAssertTrue(npm.handleHoldSeekMessage(
+            event: "stopHoldSeek",
+            forward: false,
+            onStart: { log.append("start:\($0)") },
+            onStop: { log.append("stop") }
+        ))
+        XCTAssertFalse(npm.handleHoldSeekMessage(event: "other", forward: true))
+        XCTAssertEqual(log, ["start:true", "start:false", "stop"])
+    }
 }
