@@ -895,6 +895,12 @@ extension NowPlayingManager {
             NativeAudioPlayer.shared.fastForward(seconds: seconds)
             return
         }
+        let curr = currentState.getAccurateTime()
+        let dur = currentState.duration
+        if !(dur > 5.0 && (curr + seconds) >= (dur - 1.5)) {
+            let target = dur > 0 ? min(dur, curr + seconds) : (curr + seconds)
+            applyOptimisticSeek(target)
+        }
         let js = """
         (function() {
             try {
@@ -914,6 +920,7 @@ extension NowPlayingManager {
                         return;
                     }
                     player.seekTo(Math.min(dur, curr + \(seconds)), true);
+                    setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 120);
                     return;
                 }
             } catch(e) {}
@@ -933,6 +940,7 @@ extension NowPlayingManager {
                     return;
                 }
                 v.currentTime = Math.min(d, c + \(seconds));
+                setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 120);
             }
         })();
         """
@@ -944,6 +952,8 @@ extension NowPlayingManager {
             NativeAudioPlayer.shared.rewind(seconds: seconds)
             return
         }
+        let target = max(0.0, currentState.getAccurateTime() - seconds)
+        applyOptimisticSeek(target)
         let js = """
         (function() {
             try {
@@ -951,11 +961,15 @@ extension NowPlayingManager {
                 if (player && typeof player.seekTo === 'function' && typeof player.getCurrentTime === 'function') {
                     var curr = player.getCurrentTime();
                     player.seekTo(Math.max(0, curr - \(seconds)), true);
+                    setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 120);
                     return;
                 }
             } catch(e) {}
             var v = document.querySelector('video');
-            if (v) v.currentTime = Math.max(0, v.currentTime - \(seconds));
+            if (v) {
+                v.currentTime = Math.max(0, v.currentTime - \(seconds));
+                setTimeout(function(){ if (typeof window.__mooziacUpdateNowPlaying === 'function') window.__mooziacUpdateNowPlaying(true); }, 120);
+            }
         })();
         """
         evaluateJS(js)

@@ -434,4 +434,34 @@ final class MediaKeysAndBlockerTests: XCTestCase {
             XCTFail("Expected pill downsample to succeed")
         }
     }
+
+    func testHoldSeekOverlayFormattingAndReactiveButtonHoldProperties() {
+        XCTAssertEqual(
+            NowPlayingManager.formatHoldSeekOverlay(forward: true, currentTime: 85, duration: 220),
+            "⏩ 1:25 / 3:40"
+        )
+        XCTAssertEqual(
+            NowPlayingManager.formatHoldSeekOverlay(forward: false, currentTime: 45, duration: 220),
+            "⏪ 0:45 / 3:40"
+        )
+        XCTAssertEqual(
+            NowPlayingManager.formatHoldSeekOverlay(forward: true, currentTime: -5, duration: 0),
+            "⏩ +5s"
+        )
+        XCTAssertEqual(
+            NowPlayingManager.formatHoldSeekOverlay(forward: false, currentTime: 0, duration: 0),
+            "⏪ -5s"
+        )
+
+        let btn = ReactiveIconButton(frame: NSRect(x: 0, y: 0, width: 26, height: 26))
+        XCTAssertEqual(btn.holdDelay, 0.34, accuracy: 0.001)
+        var started = false
+        var ended = false
+        btn.onHoldStart = { started = true }
+        btn.onHoldEnd = { ended = true }
+        btn.onHoldStart?()
+        btn.onHoldEnd?()
+        XCTAssertTrue(started)
+        XCTAssertTrue(ended)
+    }
 }

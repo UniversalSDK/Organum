@@ -1,13 +1,13 @@
 {
-  "version": "1.4.9",
-  "build": 49,
-  "releaseDate": "2026-12-17T20:23:29Z",
+  "version": "1.5.0",
+  "build": 50,
+  "releaseDate": "2026-12-17T22:27:47Z",
   "downloadUrl": "https://organum.33rd.pro/Organum.dmg",
   "zipUrl": "https://organum.33rd.pro/Organum.zip",
-  "githubDownloadUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.4.9/Organum.dmg",
-  "githubZipUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.4.9/Organum.zip",
-  "sha256": "c3b8035cf2741f8cf2721cd655e4bde066707580be69135178983f558e2caac2",
-  "zipSha256": "fa3c49514643505e2eb654ad3e799a3d85d78d29322fa81e12d7f9af937df01c",
-  "releaseNotes": "Organum v1.4.9: Fixed menu bar track pill 2x Retina scaling and alignment (zero clipping, crisp 2x rendering, 0% idle CPU).",
+  "githubDownloadUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.5.0/Organum.dmg",
+  "githubZipUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.5.0/Organum.zip",
+  "sha256": "08f3052dfc70b810e20edfc1486a57aaef287804791b39a5c1f98c99b3870bd0",
+  "zipSha256": "3b86f8b89d83105445e63b7a667aa3d206c8ee125c89d52e843a452af152a6f1",
+  "releaseNotes": "Organum v1.5.0: Hold-to-Seek (+/-5s audible scrub + haptic + top time HUD) on mini-player Previous/Next buttons & hardware keys.",
   "minOS": "13.0"
 }

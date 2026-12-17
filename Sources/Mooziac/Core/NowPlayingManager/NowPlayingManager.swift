@@ -618,6 +618,19 @@ extension NowPlayingManager {
         }
     }
 
+    public static func formatHoldSeekOverlay(forward: Bool, currentTime: Double, duration: Double) -> String {
+        let symbol = forward ? "⏩" : "⏪"
+        guard currentTime.isFinite, duration.isFinite, duration > 0 else {
+            return forward ? "\(symbol) +5s" : "\(symbol) -5s"
+        }
+        let clamped = max(0.0, min(duration, currentTime))
+        let fmt: (Double) -> String = { sec in
+            let total = Int(sec.rounded(.down))
+            return String(format: "%d:%02d", total / 60, total % 60)
+        }
+        return "\(symbol) \(fmt(clamped)) / \(fmt(duration))"
+    }
+
     public func startHoldSeek(forward: Bool) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
@@ -629,11 +642,23 @@ extension NowPlayingManager {
                 } else {
                     self.rewind(seconds: 5.0)
                 }
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                CenteredMenuBarLyricsWindowController.shared.showCustomTextOverlay(
+                    text: Self.formatHoldSeekOverlay(
+                        forward: forward,
+                        currentTime: self.currentState.currentTime,
+                        duration: self.currentState.duration
+                    ),
+                    duration: 1.0
+                )
             }
             step()
-            self.holdSeekTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
+            let timer = Timer(timeInterval: 0.32, repeats: true) { _ in
                 step()
             }
+            timer.tolerance = 0.04
+            RunLoop.main.add(timer, forMode: .common)
+            self.holdSeekTimer = timer
         }
     }
 

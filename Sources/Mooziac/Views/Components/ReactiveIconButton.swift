@@ -6,7 +6,16 @@ class ReactiveIconButton: NSButton {
     var pressScale: CGFloat = 0.85
     var zeroAlignmentInsets: Bool = false
     var representedObject: Any?
+    var holdDelay: TimeInterval = 0.34
+    var onHoldStart: (() -> Void)?
+    var onHoldEnd: (() -> Void)?
     private var trackingArea: NSTrackingArea?
+    private var holdTimer: Timer?
+    private var didTriggerHold: Bool = false
+
+    deinit {
+        holdTimer?.invalidate()
+    }
 
     override var alignmentRectInsets: NSEdgeInsets {
         zeroAlignmentInsets ? NSEdgeInsets() : super.alignmentRectInsets
@@ -82,11 +91,56 @@ class ReactiveIconButton: NSButton {
     }
     
     override func mouseDown(with event: NSEvent) {
+        guard isEnabled else { return }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.08
             self.layer?.transform = CATransform3DMakeScale(0.85, 0.85, 1.0)
         }
-        super.mouseDown(with: event)
+        guard let onHoldStart else {
+            super.mouseDown(with: event)
+            return
+        }
+
+        holdTimer?.invalidate()
+        didTriggerHold = false
+        let timer = Timer(timeInterval: holdDelay, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.didTriggerHold = true
+            onHoldStart()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        holdTimer = timer
+
+        guard let window = self.window else {
+            holdTimer?.invalidate()
+            holdTimer = nil
+            return
+        }
+
+        while true {
+            guard let nextEvent = window.nextEvent(matching: [.leftMouseUp, .leftMouseDragged]) else { continue }
+            if nextEvent.type == .leftMouseUp {
+                holdTimer?.invalidate()
+                holdTimer = nil
+
+                let loc = convert(nextEvent.locationInWindow, from: nil)
+                let inside = bounds.contains(loc)
+                let insideTapSlop = bounds.insetBy(dx: -8, dy: -8).contains(loc)
+                let restoreScale: CGFloat = inside ? hoverScale : 1.0
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.12
+                    self.layer?.transform = CATransform3DMakeScale(restoreScale, restoreScale, 1.0)
+                }
+
+                if didTriggerHold {
+                    didTriggerHold = false
+                    onHoldEnd?()
+                } else if insideTapSlop, let action {
+                    sendAction(action, to: target)
+                }
+                break
+            }
+        }
     }
     
     override func mouseUp(with event: NSEvent) {

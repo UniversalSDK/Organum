@@ -653,6 +653,8 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
         setupIconButton(repeatButton, systemName: "repeat", toolTip: L("Repeat Track / Playlist", "Повтор трека / плейлиста"), action: #selector(repeatTapped), pointSize: 14.0)
         repeatButton.isHidden = true
         setupIconButton(previousButton, systemName: "backward.fill", toolTip: L("Previous", "Предыдущий"), action: #selector(previousTapped), pointSize: 13.5)
+        previousButton.onHoldStart = { NowPlayingManager.shared.startHoldSeek(forward: false) }
+        previousButton.onHoldEnd = { NowPlayingManager.shared.stopHoldSeek() }
         setupIconButton(playPauseButton, systemName: "play.fill", toolTip: L("Play/Pause", "Воспроизведение / Пауза"), action: #selector(playPauseTapped), pointSize: 13.5)
         playPauseButton.hoverScale = 1.08
         playPauseButton.wantsLayer = true
@@ -667,6 +669,8 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
         playPauseButton.layer?.shadowOffset = CGSize(width: 0, height: -1)
 
         setupIconButton(nextButton, systemName: "forward.fill", toolTip: L("Next", "Следующий"), action: #selector(nextTapped), pointSize: 13.5)
+        nextButton.onHoldStart = { NowPlayingManager.shared.startHoldSeek(forward: true) }
+        nextButton.onHoldEnd = { NowPlayingManager.shared.stopHoldSeek() }
         setupIconButton(likeButton, systemName: "heart", toolTip: L("Like Track", "Нравится"), action: #selector(likeTapped), pointSize: 14.2)
         setupIconButton(searchIconButton, systemName: "magnifyingglass", toolTip: L("Search YouTube Music", "Поиск в YouTube Music"), action: #selector(searchIconTapped), pointSize: 14.2)
 
