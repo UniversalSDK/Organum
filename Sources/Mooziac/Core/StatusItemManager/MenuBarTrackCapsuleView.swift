@@ -178,11 +178,12 @@ final class MenuBarTrackCapsuleView: NSView {
 
     private func startAnimationsIfNeeded() {
         guard eqTimer == nil else { return }
-        let timer = Timer(timeInterval: 0.14, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.32, repeats: true) { [weak self] _ in
             guard let self, self.isPlayingState else { return }
             self.eqPhase = (self.eqPhase + 1) % Self.barPatterns.count
-            self.layoutEqBars(heights: Self.barPatterns[self.eqPhase], animated: true)
+            self.layoutEqBars(heights: Self.barPatterns[self.eqPhase], animated: false)
         }
+        timer.tolerance = 0.08
         RunLoop.main.add(timer, forMode: .common)
         eqTimer = timer
         layoutEqBars(heights: Self.barPatterns[eqPhase], animated: false)

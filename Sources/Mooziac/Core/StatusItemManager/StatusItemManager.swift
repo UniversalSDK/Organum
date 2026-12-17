@@ -30,6 +30,7 @@ class StatusItemManager: NSObject {
     private var trackCapsuleView: MenuBarTrackCapsuleView?
     private var cachedPillArtworkURL: String = ""
     private var cachedPillArtworkImage: NSImage?
+    private var lastPillRenderKey: String = ""
     
     private var globalEventMonitor: Any?
     private var localEventMonitor: Any?
@@ -126,6 +127,7 @@ class StatusItemManager: NSObject {
     }
 
     private func hideMenuBarTrackPill() {
+        lastPillRenderKey = ""
         trackCapsuleView?.stopAnimations()
         trackCapsuleView?.isHidden = true
         trackCapsuleView?.removeFromSuperview()
@@ -134,7 +136,9 @@ class StatusItemManager: NSObject {
                 restoreDefaultIcon(button)
             }
         }
-        statusItem?.length = NSStatusItem.variableLength
+        if statusItem?.length != NSStatusItem.variableLength {
+            statusItem?.length = NSStatusItem.variableLength
+        }
     }
 
     public func refreshMenuBarTrackPill(for state: PlaybackState) {
@@ -150,6 +154,13 @@ class StatusItemManager: NSObject {
             }
             return
         }
+
+        let hasCachedArt = (cachedPillArtworkURL == state.artworkUrl && cachedPillArtworkImage != nil)
+        let renderKey = "\(isMenuBarTrackPillEnabled)|\(currentMode == .music)|\(NowPlayingManager.shared.engineMode == .offline)|\(state.title)|\(state.artist)|\(state.isPlaying)|\(state.artworkUrl)|\(hasCachedArt)"
+        if renderKey == lastPillRenderKey && trackCapsuleView?.superview === button {
+            return
+        }
+        lastPillRenderKey = renderKey
 
         let capsule: MenuBarTrackCapsuleView
         if let existing = trackCapsuleView {
@@ -186,17 +197,24 @@ class StatusItemManager: NSObject {
         let pillWidth = capsule.preferredWidth
         let buttonBoundsH = max(22.0, button.bounds.height)
         let pillY = round((buttonBoundsH - 20.0) / 2.0)
+        let targetFrame = NSRect(x: 2, y: pillY, width: pillWidth, height: 20)
+        let targetLength = pillWidth + 4.0
 
-        button.image = nil
-        button.title = ""
-        capsule.isHidden = false
-        capsule.frame = NSRect(x: 2, y: pillY, width: pillWidth, height: 20)
+        if button.image != nil { button.image = nil }
+        if !button.title.isEmpty { button.title = "" }
+        if capsule.isHidden { capsule.isHidden = false }
+        if capsule.frame != targetFrame { capsule.frame = targetFrame }
         if capsule.superview !== button {
             button.addSubview(capsule)
         }
-        statusItem.length = pillWidth + 4.0
-        button.toolTip = "\(MenuBarTrackCapsuleView.formattedTrackText(title: state.title, artist: state.artist, includeArtist: true)) — "
+        if abs(statusItem.length - targetLength) > 0.5 {
+            statusItem.length = targetLength
+        }
+        let newTip = "\(MenuBarTrackCapsuleView.formattedTrackText(title: state.title, artist: state.artist, includeArtist: true)) — "
             + L("Organum Music Player (Scroll to adjust volume)", "Organum — музыка (прокрутка регулирует громкость)")
+        if button.toolTip != newTip {
+            button.toolTip = newTip
+        }
     }
     
     public func playLaunchPopAnimation() {

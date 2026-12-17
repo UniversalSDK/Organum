@@ -846,7 +846,15 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
         html.mooziac-expanded ytmusic-app-layout {
             --ytmusic-player-bar-height: 72px !important;
         }
-        html.mooziac-expanded ytmusic-player-bar {
+        /* Ensure ONLY ONE primary bottom player bar is visible in expanded mode */
+        html.mooziac-expanded.mooziac-has-primary-bar ytmusic-player-bar:not(.mooziac-primary-player-bar) {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+        html.mooziac-expanded ytmusic-app-layout > ytmusic-player-bar:first-of-type,
+        html.mooziac-expanded ytmusic-player-bar.mooziac-primary-player-bar {
             display: grid !important;
             visibility: visible !important;
             opacity: 1 !important;
@@ -863,11 +871,11 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
             background: rgba(18, 20, 28, 0.94) !important;
             border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
         }
-        html.mooziac-expanded ytmusic-player-bar #left-controls,
-        html.mooziac-expanded ytmusic-player-bar .left-controls,
-        html.mooziac-expanded ytmusic-player-bar .middle-controls,
-        html.mooziac-expanded ytmusic-player-bar .right-controls,
-        html.mooziac-expanded ytmusic-player-bar #play-pause-button {
+        html.mooziac-expanded ytmusic-player-bar.mooziac-primary-player-bar #left-controls,
+        html.mooziac-expanded ytmusic-player-bar.mooziac-primary-player-bar .left-controls,
+        html.mooziac-expanded ytmusic-player-bar.mooziac-primary-player-bar .middle-controls,
+        html.mooziac-expanded ytmusic-player-bar.mooziac-primary-player-bar .right-controls,
+        html.mooziac-expanded ytmusic-player-bar.mooziac-primary-player-bar #play-pause-button {
             visibility: visible !important;
             opacity: 1 !important;
         }
@@ -954,21 +962,35 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
             // window.__mooziacSetCompactMode(false) right after if the browse window is
             // already open (e.g. recovering from a WebContent crash while browsing).
             document.documentElement.classList.add('mooziac-compact');
+            window.__mooziacSyncPlayerBars = function() {
+                try {
+                    var bars = Array.prototype.slice.call(document.querySelectorAll('ytmusic-player-bar'));
+                    if (!bars.length) return;
+                    var primary = document.querySelector('ytmusic-app-layout > ytmusic-player-bar') || bars[0];
+                    bars.forEach(function(b) {
+                        if (b === primary) {
+                            b.classList.add('mooziac-primary-player-bar');
+                            if (b.hasAttribute('hidden')) b.removeAttribute('hidden');
+                        } else {
+                            b.classList.remove('mooziac-primary-player-bar');
+                        }
+                    });
+                    document.documentElement.classList.add('mooziac-has-primary-bar');
+                } catch(_) {}
+            };
             window.__mooziacSetCompactMode = function(enabled) {
                 document.documentElement.classList.toggle('mooziac-compact', !!enabled);
                 document.documentElement.classList.toggle('mooziac-expanded', !enabled);
                 if (!enabled) {
                     document.documentElement.classList.remove('mooziac-drawer-video');
                     document.documentElement.classList.remove('mooziac-drawer-has-video');
+                    window.__mooziacSyncPlayerBars();
                     try {
-                        var pb = document.querySelector('ytmusic-player-bar');
-                        if (pb && pb.hasAttribute('hidden')) {
-                            pb.removeAttribute('hidden');
-                        }
                         window.dispatchEvent(new Event('resize'));
                     } catch(_) {}
                 }
             };
+            setTimeout(window.__mooziacSyncPlayerBars, 400);
             function checkDrawerVideo() {
                 if (!document.documentElement.classList.contains('mooziac-drawer-video')) return;
                 const video = document.querySelector('video');
