@@ -26,8 +26,8 @@ enum KeyboardCommandHandler {
             } else {
                 step = isRepeat ? 8.0 : 4.0
             }
-            NowPlayingManager.shared.rewind(seconds: step)
             let curr = NowPlayingManager.shared.currentState.getAccurateTime()
+            NowPlayingManager.shared.rewind(seconds: step)
             let newTime = max(0, curr - step)
             showOverlay("Rewind \(Int(step))s: \(formatTime(newTime))")
             return true
@@ -41,14 +41,14 @@ enum KeyboardCommandHandler {
             } else {
                 step = isRepeat ? 8.0 : 4.0
             }
-            NowPlayingManager.shared.fastForward(seconds: step)
             let curr = NowPlayingManager.shared.currentState.getAccurateTime()
             let dur = NowPlayingManager.shared.currentState.duration
+            NowPlayingManager.shared.fastForward(seconds: step)
             if dur > 5.0 && (curr + step) >= (dur - 1.5) {
                 let msg = PlaylistManager.shared.hasActiveContext ? "Next Track in Playlist" : "Forward \(Int(step))s: \(formatTime(dur))"
                 showOverlay(msg)
             } else {
-                let newTime = min(dur, curr + step)
+                let newTime = dur > 0 ? min(dur, curr + step) : (curr + step)
                 showOverlay("Forward \(Int(step))s: \(formatTime(newTime))")
             }
             return true

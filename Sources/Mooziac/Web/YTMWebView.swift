@@ -205,6 +205,31 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
         var didHoldSeek = false;
         var suppressSkipClickUntil = 0;
 
+        function findSkipButton(e) {
+            if (e && e.target && e.target.closest) {
+                var direct = e.target.closest('ytmusic-player-bar .next-button, ytmusic-player-bar .previous-button');
+                if (direct) return direct;
+            }
+            if (e && typeof e.composedPath === 'function') {
+                var path = e.composedPath();
+                var inPlayerBar = false;
+                var candidate = null;
+                for (var i = 0; i < path.length; i++) {
+                    var node = path[i];
+                    if (!node || !node.classList) continue;
+                    if (!candidate && (node.classList.contains('next-button') || node.classList.contains('previous-button'))) {
+                        candidate = node;
+                    }
+                    if (node.tagName === 'YTMUSIC-PLAYER-BAR') {
+                        inPlayerBar = true;
+                        break;
+                    }
+                }
+                if (candidate && inPlayerBar) return candidate;
+            }
+            return null;
+        }
+
         function clearHoldSeekState() {
             if (holdSeekTimer !== null) {
                 clearTimeout(holdSeekTimer);
@@ -222,10 +247,10 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
         }
 
         document.addEventListener('mousedown', function(e) {
-            if (e.button !== 0 || !e.target || !e.target.closest) return;
-            var btn = e.target.closest('ytmusic-player-bar .next-button, ytmusic-player-bar .previous-button');
+            if (e.button !== 0) return;
+            var btn = findSkipButton(e);
             if (!btn) return;
-            var isNext = !!btn.closest('.next-button');
+            var isNext = !!btn.classList.contains('next-button');
             clearHoldSeekState();
             holdSeekTimer = setTimeout(function() {
                 holdSeekTimer = null;
@@ -245,8 +270,8 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
         document.addEventListener('pointercancel', clearHoldSeekState, true);
 
         document.addEventListener('click', function(e) {
-            if (Date.now() < suppressSkipClickUntil && e.target && e.target.closest) {
-                var btn = e.target.closest('ytmusic-player-bar .next-button, ytmusic-player-bar .previous-button');
+            if (Date.now() < suppressSkipClickUntil) {
+                var btn = findSkipButton(e);
                 if (btn) {
                     e.preventDefault();
                     e.stopImmediatePropagation();

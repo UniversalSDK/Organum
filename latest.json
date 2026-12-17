@@ -1,13 +1,13 @@
 {
-  "version": "1.5.1",
-  "build": 51,
-  "releaseDate": "2026-12-17T22:43:48Z",
+  "version": "1.5.2",
+  "build": 52,
+  "releaseDate": "2026-12-17T23:32:04Z",
   "downloadUrl": "https://organum.33rd.pro/Organum.dmg",
   "zipUrl": "https://organum.33rd.pro/Organum.zip",
-  "githubDownloadUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.5.1/Organum.dmg",
-  "githubZipUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.5.1/Organum.zip",
-  "sha256": "9e44d795b60836fc71dd1e49e767bad8be5f360934945241a314a2f95389c5ef",
-  "zipSha256": "d15f06669d7fcd4550b25054c219ef877e273ff5e7d9951e2b73a514dee3e090",
-  "releaseNotes": "Organum v1.5.1: Added press-and-hold Hold-to-Seek to expanded YouTube Music player bar Next/Previous buttons and .common RunLoop scheduling for hardware media key timers.",
+  "githubDownloadUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.5.2/Organum.dmg",
+  "githubZipUrl": "https://github.com/UniversalSDK/Organum/releases/download/v1.5.2/Organum.zip",
+  "sha256": "f251c9b2e486f74dce027bb3ba535b8be4611db3a2e3965d07a3d83cff0aaf21",
+  "zipSha256": "3a831dba2639db1fd197e735bf577fe1d5084e0b50f25008159e19d6ddd02e61",
+  "releaseNotes": "Organum v1.5.2: Unified MacBook F7/F9 (keyCode 20/19) tap-vs-hold handling (short tap = switch track, hold >= 0.34s = scrub), fixed arrow-key HUD offset, and added Shadow DOM composedPath support for expanded player hold-to-seek.",
   "minOS": "13.0"
 }

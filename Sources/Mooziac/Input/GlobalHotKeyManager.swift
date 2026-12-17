@@ -46,8 +46,11 @@ public final class GlobalHotKeyManager {
     private var didTriggerCarbonHoldSeek: Bool = false
     private var activeLocalSeekKeyCode: UInt16?
     private var didTriggerLocalHoldSeek: Bool = false
+    public static let mediaKeyHoldThreshold: TimeInterval = 0.34
+    public static let mediaKeyRepeatMinHold: TimeInterval = 0.24
     private var activeMediaKeyHoldTimer: Timer?
     private var activeMediaKeyCode: Int?
+    private var activeMediaKeyDownTime: TimeInterval = 0
     private var didTriggerMediaKeyHoldSeek: Bool = false
     
     public var isEnabled: Bool {
@@ -312,6 +315,7 @@ public final class GlobalHotKeyManager {
     }
 
     public func requestAccessibilityAccess() {
+        NSApp.activate(ignoringOtherApps: true)
         let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         let options = [promptKey: true] as CFDictionary
         let trusted = AXIsProcessTrustedWithOptions(options)
@@ -320,6 +324,10 @@ public final class GlobalHotKeyManager {
             registerHardwareMediaKeyMonitor()
             NotificationCenter.default.post(name: Self.accessibilityStateDidChangeNotification, object: nil)
             return
+        }
+
+        if let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(settingsURL)
         }
 
         accessibilityPollTimer?.invalidate()
@@ -470,12 +478,13 @@ public final class GlobalHotKeyManager {
         keyState: Int,
         isRepeat: Bool,
         isYouTubeMode: Bool,
+        now: TimeInterval = CACurrentMediaTime(),
         actions: MediaKeyActions = .live
     ) -> Bool {
         guard isEnabled else { return false }
 
         // 16 = NX_KEYTYPE_PLAY, 17 = NX_KEYTYPE_NEXT, 18 = NX_KEYTYPE_PREVIOUS,
-        // 19 = NX_KEYTYPE_FAST, 20 = NX_KEYTYPE_REWIND
+        // 19 = NX_KEYTYPE_FAST (MacBook F9 ⏩), 20 = NX_KEYTYPE_REWIND (MacBook F7 ⏪)
         guard (16...20).contains(keyCode) else {
             return false
         }
@@ -503,29 +512,10 @@ public final class GlobalHotKeyManager {
                 return
             }
 
-            if keyCode == 19 || keyCode == 20 {
-                let forward = (keyCode == 19)
-                if isDown && !isRepeat {
-                    self.activeMediaKeyCode = keyCode
-                    self.didTriggerMediaKeyHoldSeek = true
-                    if isYouTubeMode {
-                        actions.videoSeekBy(forward ? 10.0 : -10.0)
-                    } else {
-                        actions.musicStartHoldSeek(forward)
-                    }
-                } else if isUp {
-                    self.activeMediaKeyHoldTimer?.invalidate()
-                    self.activeMediaKeyHoldTimer = nil
-                    self.activeMediaKeyCode = nil
-                    self.didTriggerMediaKeyHoldSeek = false
-                    if !isYouTubeMode {
-                        actions.musicStopHoldSeek()
-                    }
-                }
-                return
-            }
-
-            let forward = (keyCode == 17)
+            // Unified tap-vs-hold state machine for all four skip/seek keys:
+            // F9/Next (19, 17) and F7/Previous (20, 18).
+            // Short tap -> Next/Previous track; Hold (>= 0.34s or repeat >= 0.24s) -> Continuous hold-seek.
+            let forward = (keyCode == 17 || keyCode == 19)
             if isYouTubeMode {
                 if isDown {
                     self.activeMediaKeyCode = keyCode
@@ -538,7 +528,9 @@ public final class GlobalHotKeyManager {
 
             if isDown {
                 if isRepeat {
-                    if self.activeMediaKeyCode == keyCode && !self.didTriggerMediaKeyHoldSeek {
+                    if self.activeMediaKeyCode == keyCode,
+                       !self.didTriggerMediaKeyHoldSeek,
+                       (now - self.activeMediaKeyDownTime) >= Self.mediaKeyRepeatMinHold {
                         self.activeMediaKeyHoldTimer?.invalidate()
                         self.activeMediaKeyHoldTimer = nil
                         self.didTriggerMediaKeyHoldSeek = true
@@ -548,9 +540,12 @@ public final class GlobalHotKeyManager {
                 }
                 self.activeMediaKeyHoldTimer?.invalidate()
                 self.activeMediaKeyCode = keyCode
+                self.activeMediaKeyDownTime = now
                 self.didTriggerMediaKeyHoldSeek = false
-                let timer = Timer(timeInterval: 0.34, repeats: false) { [weak self] _ in
-                    guard let self = self, self.activeMediaKeyCode == keyCode else { return }
+                let timer = Timer(timeInterval: Self.mediaKeyHoldThreshold, repeats: false) { [weak self] _ in
+                    guard let self = self,
+                          self.activeMediaKeyCode == keyCode,
+                          !self.didTriggerMediaKeyHoldSeek else { return }
                     self.didTriggerMediaKeyHoldSeek = true
                     actions.musicStartHoldSeek(forward)
                 }
@@ -560,6 +555,7 @@ public final class GlobalHotKeyManager {
                 self.activeMediaKeyHoldTimer?.invalidate()
                 self.activeMediaKeyHoldTimer = nil
                 self.activeMediaKeyCode = nil
+                self.activeMediaKeyDownTime = 0
                 if self.didTriggerMediaKeyHoldSeek {
                     self.didTriggerMediaKeyHoldSeek = false
                     actions.musicStopHoldSeek()
@@ -594,6 +590,7 @@ public final class GlobalHotKeyManager {
         activeMediaKeyHoldTimer?.invalidate()
         activeMediaKeyHoldTimer = nil
         activeMediaKeyCode = nil
+        activeMediaKeyDownTime = 0
         didTriggerMediaKeyHoldSeek = false
         if let monitor = localSystemMonitor {
             NSEvent.removeMonitor(monitor)

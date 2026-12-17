@@ -101,11 +101,11 @@ final class MediaKeysAndBlockerTests: XCTestCase {
         XCTAssertTrue(manager.processMediaKey(keyCode: 18, keyState: 0x0B, isRepeat: false, isYouTubeMode: false, actions: recPrevTap.actions))
         XCTAssertEqual(recPrevTap.events(), ["music:prev"])
 
-        // Hold Next (17) triggered via repeat -> startHoldSeek(true) then stopHoldSeek on up
+        // Hold Next (17) triggered via repeat (>= 0.24s) -> startHoldSeek(true) then stopHoldSeek on up
         let recHold = makeRecordingActions()
-        XCTAssertTrue(manager.processMediaKey(keyCode: 17, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, actions: recHold.actions))
-        XCTAssertTrue(manager.processMediaKey(keyCode: 17, keyState: 0x0A, isRepeat: true, isYouTubeMode: false, actions: recHold.actions))
-        XCTAssertTrue(manager.processMediaKey(keyCode: 17, keyState: 0x0B, isRepeat: false, isYouTubeMode: false, actions: recHold.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 17, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, now: 100.0, actions: recHold.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 17, keyState: 0x0A, isRepeat: true, isYouTubeMode: false, now: 100.30, actions: recHold.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 17, keyState: 0x0B, isRepeat: false, isYouTubeMode: false, now: 100.40, actions: recHold.actions))
         XCTAssertEqual(recHold.events(), ["music:startHoldSeek:true", "music:stopHoldSeek"])
     }
 
@@ -115,15 +115,38 @@ final class MediaKeysAndBlockerTests: XCTestCase {
         manager.isEnabled = true
         defer { manager.isEnabled = original }
 
-        let recFast = makeRecordingActions()
-        XCTAssertTrue(manager.processMediaKey(keyCode: 19, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, actions: recFast.actions))
-        XCTAssertTrue(manager.processMediaKey(keyCode: 19, keyState: 0x0B, isRepeat: false, isYouTubeMode: false, actions: recFast.actions))
-        XCTAssertEqual(recFast.events(), ["music:startHoldSeek:true", "music:stopHoldSeek"])
+        // Short tap MacBook F9 (19 = NX_KEYTYPE_FAST) -> nextTrack (NEVER seeks)
+        let recFastTap = makeRecordingActions()
+        XCTAssertTrue(manager.processMediaKey(keyCode: 19, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, now: 200.0, actions: recFastTap.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 19, keyState: 0x0B, isRepeat: false, isYouTubeMode: false, now: 200.12, actions: recFastTap.actions))
+        XCTAssertEqual(recFastTap.events(), ["music:next"])
 
-        let recRewind = makeRecordingActions()
-        XCTAssertTrue(manager.processMediaKey(keyCode: 20, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, actions: recRewind.actions))
-        XCTAssertTrue(manager.processMediaKey(keyCode: 20, keyState: 0x0B, isRepeat: false, isYouTubeMode: false, actions: recRewind.actions))
-        XCTAssertEqual(recRewind.events(), ["music:startHoldSeek:false", "music:stopHoldSeek"])
+        // Short tap MacBook F7 (20 = NX_KEYTYPE_REWIND) -> previousTrack (NEVER seeks)
+        let recRewindTap = makeRecordingActions()
+        XCTAssertTrue(manager.processMediaKey(keyCode: 20, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, now: 210.0, actions: recRewindTap.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 20, keyState: 0x0B, isRepeat: false, isYouTubeMode: false, now: 210.12, actions: recRewindTap.actions))
+        XCTAssertEqual(recRewindTap.events(), ["music:prev"])
+
+        // Premature key-repeat before 0.24s must NOT accidentally trigger hold-seek
+        let recPrematureRepeat = makeRecordingActions()
+        XCTAssertTrue(manager.processMediaKey(keyCode: 19, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, now: 220.0, actions: recPrematureRepeat.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 19, keyState: 0x0A, isRepeat: true, isYouTubeMode: false, now: 220.10, actions: recPrematureRepeat.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 19, keyState: 0x0B, isRepeat: false, isYouTubeMode: false, now: 220.18, actions: recPrematureRepeat.actions))
+        XCTAssertEqual(recPrematureRepeat.events(), ["music:next"])
+
+        // Hold MacBook F9 (19) >= 0.24s -> startHoldSeek(true) then stopHoldSeek on release (NEVER skips)
+        let recFastHold = makeRecordingActions()
+        XCTAssertTrue(manager.processMediaKey(keyCode: 19, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, now: 230.0, actions: recFastHold.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 19, keyState: 0x0A, isRepeat: true, isYouTubeMode: false, now: 230.30, actions: recFastHold.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 19, keyState: 0x0B, isRepeat: false, isYouTubeMode: false, now: 230.60, actions: recFastHold.actions))
+        XCTAssertEqual(recFastHold.events(), ["music:startHoldSeek:true", "music:stopHoldSeek"])
+
+        // Hold MacBook F7 (20) >= 0.24s -> startHoldSeek(false) then stopHoldSeek on release (NEVER skips)
+        let recRewindHold = makeRecordingActions()
+        XCTAssertTrue(manager.processMediaKey(keyCode: 20, keyState: 0x0A, isRepeat: false, isYouTubeMode: false, now: 240.0, actions: recRewindHold.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 20, keyState: 0x0A, isRepeat: true, isYouTubeMode: false, now: 240.30, actions: recRewindHold.actions))
+        XCTAssertTrue(manager.processMediaKey(keyCode: 20, keyState: 0x0B, isRepeat: false, isYouTubeMode: false, now: 240.60, actions: recRewindHold.actions))
+        XCTAssertEqual(recRewindHold.events(), ["music:startHoldSeek:false", "music:stopHoldSeek"])
     }
 
     func testMediaKeysInYouTubeVideoMode() {
@@ -472,6 +495,7 @@ final class MediaKeysAndBlockerTests: XCTestCase {
         XCTAssertTrue(js.contains("startHoldSeek"))
         XCTAssertTrue(js.contains("stopHoldSeek"))
         XCTAssertTrue(js.contains("suppressSkipClickUntil"))
+        XCTAssertTrue(js.contains("composedPath"))
 
         let npm = NowPlayingManager.shared
         var log: [String] = []
