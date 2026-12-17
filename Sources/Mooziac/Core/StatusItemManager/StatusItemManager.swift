@@ -27,10 +27,11 @@ class StatusItemManager: NSObject {
         }
     }
 
-    private var trackCapsuleView: MenuBarTrackCapsuleView?
     private var cachedPillArtworkURL: String = ""
     private var cachedPillArtworkImage: NSImage?
+    private var pillArtworkTask: URLSessionDataTask?
     private var lastPillRenderKey: String = ""
+    private var appearanceChangeObserver: NSObjectProtocol?
 
     public static let statusItemDoubleClickWindow: TimeInterval = 0.28
     private var pendingSingleClickWorkItem: DispatchWorkItem?
@@ -105,6 +106,15 @@ class StatusItemManager: NSObject {
                 self.updateEngineModeIndicator(mode: modeStr)
             }
         }
+        appearanceChangeObserver = DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.lastPillRenderKey = ""
+            self.refreshMenuBarTrackPill(for: NowPlayingManager.shared.currentState)
+        }
     }
 
     private func updateEngineModeIndicator(mode: String) {
@@ -136,12 +146,22 @@ class StatusItemManager: NSObject {
 
     private func hideMenuBarTrackPill() {
         lastPillRenderKey = ""
-        trackCapsuleView?.stopAnimations()
-        trackCapsuleView?.isHidden = true
-        trackCapsuleView?.removeFromSuperview()
-        if let button = statusItem?.button, button.image == nil {
-            if currentMode == .youtube || NowPlayingManager.shared.engineMode == .online {
+        pillArtworkTask?.cancel()
+        pillArtworkTask = nil
+        if let button = statusItem?.button {
+            button.imagePosition = .imageOnly
+            if currentMode == .youtube {
+                restoreYouTubeRotatedIcon(button)
+            } else if NowPlayingManager.shared.engineMode == .online {
                 restoreDefaultIcon(button)
+            } else {
+                let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
+                if let image = NSImage(systemSymbolName: "wifi.slash", accessibilityDescription: "Organum Offline")?.withSymbolConfiguration(config) {
+                    image.isTemplate = true
+                    button.image = image
+                } else {
+                    restoreDefaultIcon(button)
+                }
             }
         }
         if statusItem?.length != NSStatusItem.variableLength {
@@ -157,26 +177,21 @@ class StatusItemManager: NSObject {
             && state.title != "Not Playing"
 
         guard shouldShow else {
-            if trackCapsuleView != nil && trackCapsuleView?.superview != nil {
+            if !lastPillRenderKey.isEmpty || statusItem.length != NSStatusItem.variableLength {
                 hideMenuBarTrackPill()
             }
             return
         }
 
-        let hasCachedArt = (cachedPillArtworkURL == state.artworkUrl && cachedPillArtworkImage != nil)
-        let renderKey = "\(isMenuBarTrackPillEnabled)|\(currentMode == .music)|\(NowPlayingManager.shared.engineMode == .offline)|\(state.title)|\(state.artist)|\(state.isPlaying)|\(state.artworkUrl)|\(hasCachedArt)"
-        if renderKey == lastPillRenderKey && trackCapsuleView?.superview === button {
+        let isDark = button.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let artCacheKey = state.artworkUrl.isEmpty ? "" : "pill_\(state.artworkUrl)"
+        let memoryArt = artCacheKey.isEmpty ? nil : AppArtworkHelper.shared.getMemoryCachedImage(forKey: artCacheKey)
+        let hasCachedArt = (cachedPillArtworkURL == state.artworkUrl && cachedPillArtworkImage != nil) || (memoryArt != nil)
+        let renderKey = "\(isMenuBarTrackPillEnabled)|\(currentMode == .music)|\(NowPlayingManager.shared.engineMode == .offline)|\(state.title)|\(state.artist)|\(state.isPlaying)|\(state.artworkUrl)|\(hasCachedArt)|\(isDark)"
+        if renderKey == lastPillRenderKey {
             return
         }
         lastPillRenderKey = renderKey
-
-        let capsule: MenuBarTrackCapsuleView
-        if let existing = trackCapsuleView {
-            capsule = existing
-        } else {
-            capsule = MenuBarTrackCapsuleView(frame: NSRect(x: 2, y: 1, width: 140, height: 20))
-            trackCapsuleView = capsule
-        }
 
         var resolvedArt: NSImage? = nil
         if NowPlayingManager.shared.engineMode == .offline,
@@ -184,37 +199,46 @@ class StatusItemManager: NSObject {
            let thumb = AppArtworkHelper.shared.getCachedThumbnail(for: offlineTrack) {
             resolvedArt = thumb
         } else if !state.artworkUrl.isEmpty {
-            if cachedPillArtworkURL == state.artworkUrl, let cached = cachedPillArtworkImage {
+            if let memHit = memoryArt {
+                cachedPillArtworkURL = state.artworkUrl
+                cachedPillArtworkImage = memHit
+                resolvedArt = memHit
+            } else if cachedPillArtworkURL == state.artworkUrl, let cached = cachedPillArtworkImage {
                 resolvedArt = cached
             } else if let url = URL(string: state.artworkUrl) {
                 let urlStr = state.artworkUrl
+                pillArtworkTask?.cancel()
+                pillArtworkTask = nil
                 cachedPillArtworkURL = urlStr
                 cachedPillArtworkImage = nil
-                URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-                    guard let self, let data, let img = NSImage(data: data) else { return }
+                let task = URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
+                    guard let self, error == nil, let data,
+                          let downsampled = AppArtworkHelper.shared.downsample(data: data, targetSize: 20) else { return }
+                    AppArtworkHelper.shared.setMemoryCachedImage(downsampled, forKey: "pill_\(urlStr)")
                     DispatchQueue.main.async {
                         guard self.cachedPillArtworkURL == urlStr else { return }
-                        self.cachedPillArtworkImage = img
+                        self.cachedPillArtworkImage = downsampled
+                        self.pillArtworkTask = nil
                         self.refreshMenuBarTrackPill(for: NowPlayingManager.shared.currentState)
                     }
-                }.resume()
+                }
+                pillArtworkTask = task
+                task.resume()
             }
         }
 
-        capsule.update(title: state.title, artist: state.artist, isPlaying: state.isPlaying, artwork: resolvedArt)
-        let pillWidth = capsule.preferredWidth
-        let buttonBoundsH = max(22.0, button.bounds.height)
-        let pillY = round((buttonBoundsH - 20.0) / 2.0)
-        let targetFrame = NSRect(x: 2, y: pillY, width: pillWidth, height: 20)
-        let targetLength = pillWidth + 4.0
+        let rendered = MenuBarTrackCapsuleView.renderPillImage(
+            title: state.title,
+            artist: state.artist,
+            isPlaying: state.isPlaying,
+            artwork: resolvedArt,
+            isDark: isDark
+        )
+        let targetLength = rendered.width + 4.0
 
-        if button.image != nil { button.image = nil }
+        button.imagePosition = .imageOnly
+        button.image = rendered.image
         if !button.title.isEmpty { button.title = "" }
-        if capsule.isHidden { capsule.isHidden = false }
-        if capsule.frame != targetFrame { capsule.frame = targetFrame }
-        if capsule.superview !== button {
-            button.addSubview(capsule)
-        }
         if abs(statusItem.length - targetLength) > 0.5 {
             statusItem.length = targetLength
         }
@@ -224,22 +248,24 @@ class StatusItemManager: NSObject {
             button.toolTip = newTip
         }
     }
-    
+
     public func playLaunchPopAnimation() {
         guard let button = statusItem?.button else { return }
-        button.wantsLayer = true
         button.alphaValue = 0.0
-        button.layer?.transform = CATransform3DMakeScale(0.4, 0.4, 1.0)
-        
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.38
+            context.duration = 0.28
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             button.animator().alphaValue = 1.0
-            button.layer?.transform = CATransform3DIdentity
         }
     }
-    
+
     deinit {
+        pillArtworkTask?.cancel()
+        pillArtworkTask = nil
+        if let observer = appearanceChangeObserver {
+            DistributedNotificationCenter.default().removeObserver(observer)
+            appearanceChangeObserver = nil
+        }
         stopEventMonitors()
         stopScrollMonitors()
     }
@@ -601,10 +627,32 @@ class StatusItemManager: NSObject {
         }
     }
 
+    private func restoreYouTubeRotatedIcon(_ button: NSStatusBarButton) {
+        if let customIcon = Bundle.main.image(forResource: "MenuBarIcon") ?? Bundle.main.image(forResource: "MOOZIAC_transparent") {
+            let rotated = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+                let transform = NSAffineTransform()
+                transform.translateX(by: rect.midX, yBy: rect.midY)
+                transform.rotate(byDegrees: 90)
+                transform.translateX(by: -rect.midX, yBy: -rect.midY)
+                transform.concat()
+                customIcon.draw(in: rect)
+                return true
+            }
+            rotated.isTemplate = true
+            button.image = rotated
+        } else {
+            let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
+            if let image = NSImage(systemSymbolName: "play.rectangle.fill", accessibilityDescription: "Organum YouTube")?.withSymbolConfiguration(config) {
+                image.isTemplate = true
+                button.image = image
+            }
+        }
+    }
+
     private func handleDoubleClickPlayPause() {
         let targetPlaying = !NowPlayingManager.shared.currentState.isPlaying
         NowPlayingManager.shared.togglePlayPause()
-        trackCapsuleView?.animateTapFeedback()
+        refreshMenuBarTrackPill(for: NowPlayingManager.shared.currentState)
         CenteredMenuBarLyricsWindowController.shared.showCustomTextOverlay(
             text: targetPlaying
                 ? L("▶ Playing", "▶ Воспроизведение")
@@ -614,34 +662,13 @@ class StatusItemManager: NSObject {
 
     public func animateMenuBarIcon(to mode: AppPlaybackMode) {
         guard let button = statusItem?.button else { return }
-        button.wantsLayer = true
-        guard let layer = button.layer else { return }
-        
-        let targetAngle: CGFloat = (mode == .youtube) ? (.pi / 2.0) : 0.0
-        
-        CATransaction.begin()
-        CATransaction.setAnimationDuration(0.35)
-        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
-        CATransaction.setCompletionBlock {
-            layer.transform = CATransform3DMakeRotation(targetAngle, 0, 0, 1)
-            layer.removeAnimation(forKey: "menuBarLogoRotation")
+        if mode == .youtube {
+            restoreYouTubeRotatedIcon(button)
+        } else {
+            let modeStr = (NowPlayingManager.shared.engineMode == .online) ? "online" : "offline"
+            updateEngineModeIndicator(mode: modeStr)
         }
-        
-        let bounds = layer.bounds
-        layer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-        layer.position = CGPoint(x: bounds.midX, y: bounds.midY)
-        
-        let rotationAnim = CABasicAnimation(keyPath: "transform.rotation.z")
-        rotationAnim.fromValue = (mode == .youtube) ? 0.0 : (.pi / 2.0)
-        rotationAnim.toValue = targetAngle
-        rotationAnim.duration = 0.35
-        rotationAnim.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        rotationAnim.fillMode = .forwards
-        rotationAnim.isRemovedOnCompletion = false
-        layer.add(rotationAnim, forKey: "menuBarLogoRotation")
-        
-        CATransaction.commit()
-        
+
         button.toolTip = (mode == .youtube)
             ? L("Organum YouTube Player (Click to toggle, Right-click for options)", "Organum YouTube (клик — открыть, правый клик — меню)")
             : L("Organum Music Player (Scroll to adjust volume)", "Organum — музыка (прокрутка регулирует громкость)")
@@ -1189,7 +1216,6 @@ class StatusItemManager: NSObject {
                 context.duration = 0.22
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 button.animator().alphaValue = 0.0
-                button.animator().layer?.transform = CATransform3DMakeScale(0.7, 0.7, 1.0)
             }, completionHandler: {
                 NSApplication.shared.terminate(nil)
                 exit(0)

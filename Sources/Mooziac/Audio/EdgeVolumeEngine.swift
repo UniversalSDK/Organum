@@ -370,7 +370,10 @@ final class EdgeVolumeEngine {
         wnc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.restart()
         }
+    }
 
+    private func startAutoReconnectTimerIfNeeded() {
+        guard isEnabled, autoReconnectTimer == nil else { return }
         let timer = Timer(timeInterval: 10.0, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             if self.isEnabled && self.devices.isEmpty {
@@ -380,6 +383,11 @@ final class EdgeVolumeEngine {
         timer.tolerance = 5.0
         RunLoop.main.add(timer, forMode: .common)
         autoReconnectTimer = timer
+    }
+
+    private func stopAutoReconnectTimer() {
+        autoReconnectTimer?.invalidate()
+        autoReconnectTimer = nil
     }
 
     func restart() {
@@ -395,6 +403,7 @@ final class EdgeVolumeEngine {
     func start() {
         stop()
         guard isEnabled else { return }
+        startAutoReconnectTimerIfNeeded()
 
         guard let createList = createListFunc,
               let registerCallback = registerCallbackFunc,
@@ -424,6 +433,9 @@ final class EdgeVolumeEngine {
     }
 
     func stop() {
+        if !isEnabled {
+            stopAutoReconnectTimer()
+        }
         pendingRestartWorkItem?.cancel()
         pendingRestartWorkItem = nil
         if let deviceStop = deviceStopFunc {

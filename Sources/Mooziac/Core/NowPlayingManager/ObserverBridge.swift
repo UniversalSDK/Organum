@@ -715,8 +715,16 @@ extension NowPlayingManager {
             }
             window.__mooziacRecoverAutoplayIfNeeded = recoverAutoplayIfNeeded;
 
+            var lastBoundVideo = null;
             function bindVideoEvents() {
                 var video = document.querySelector('video');
+                if (video) {
+                    if (video === lastBoundVideo && video.isConnected && video.ytmBound) {
+                        video = null;
+                    } else {
+                        lastBoundVideo = video;
+                    }
+                }
                 if (video) {
                     if (!video.ytmBound) {
                         video.ytmBound = true;
@@ -808,7 +816,7 @@ extension NowPlayingManager {
                 try {
                     var mp = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
                     var video = document.querySelector('#movie_player video') || document.querySelector('video');
-                    if (!video) return;
+                    if (!video || (video.paused && !adMutedByBypass)) return;
 
                     var isAd = !!(mp && mp.classList && (
                         mp.classList.contains('ad-showing') ||
@@ -873,9 +881,9 @@ extension NowPlayingManager {
 
             setInterval(function() {
                 bindVideoEvents();
-            }, 4000);
+            }, 6000);
             setInterval(bypassAdsAndPopups, 2000);
-            setInterval(dismissPromoDialogs, 4500);
+            setInterval(dismissPromoDialogs, 10000);
         })();
         """
         

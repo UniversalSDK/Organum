@@ -15,9 +15,11 @@ final class DOMHealthMonitor {
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self, self.monitorTimer == nil else { return }
-            self.monitorTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
+            let timer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
                 self?.checkExpectedUpdate()
             }
+            timer.tolerance = 2.0
+            self.monitorTimer = timer
         }
 
         NotificationCenter.default.addObserver(

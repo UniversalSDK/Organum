@@ -8,8 +8,8 @@ import CoreImage
 public final class AppArtworkHelper {
     public static let shared = AppArtworkHelper()
 
-    private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-    private let blurredArtworkCache = NSCache<NSString, NSImage>()
+    private lazy var ciContext = CIContext(options: [.useSoftwareRenderer: false, .cacheIntermediates: false])
+    public let blurredArtworkCache = NSCache<NSString, NSImage>()
 
     private var cachedCompressedArtwork: NSImage?
     private let memoryCache = NSCache<NSString, NSImage>()
@@ -20,6 +20,8 @@ public final class AppArtworkHelper {
     private init() {
         memoryCache.countLimit = 80
         memoryCache.totalCostLimit = 12 * 1024 * 1024 // 12 MB max
+        blurredArtworkCache.countLimit = 8
+        blurredArtworkCache.totalCostLimit = 6 * 1024 * 1024 // 6 MB max
 
         // Automatically purge memory cache under system memory pressure
         let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
@@ -391,16 +393,16 @@ public final class AppArtworkHelper {
         guard let output = filter.outputImage else { return image }
         let cropped = output.cropped(to: ciImg.extent)
 
-        if let blurredCG = AppArtworkHelper.ciContext.createCGImage(cropped, from: ciImg.extent) {
+        if let blurredCG = ciContext.createCGImage(cropped, from: ciImg.extent) {
             let blurred = NSImage(cgImage: blurredCG, size: NSSize(width: 360, height: 202))
-            blurredArtworkCache.setObject(blurred, forKey: cacheKey)
+            blurredArtworkCache.setObject(blurred, forKey: cacheKey, cost: approximateMemoryCost(for: blurred))
             return blurred
         }
 
         let rep = NSCIImageRep(ciImage: cropped)
         let blurred = NSImage(size: NSSize(width: 360, height: 202))
         blurred.addRepresentation(rep)
-        blurredArtworkCache.setObject(blurred, forKey: cacheKey)
+        blurredArtworkCache.setObject(blurred, forKey: cacheKey, cost: approximateMemoryCost(for: blurred))
         return blurred
     }
 }

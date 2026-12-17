@@ -1,29 +1,34 @@
 import AppKit
 import QuartzCore
 
-/// Compact, hit-test-transparent track capsule rendered directly inside the menu bar
-/// status item (`[artwork] Title — Artist [equalizer]`).
+/// Compact menu bar track pill helper (`[artwork] Title [equalizer]`).
+/// Renders directly into a cached 2x Retina bitmap-backed `NSImage` so `NSStatusItem`
+/// never hosts a layer-backed subview inside `NSStatusBarButton` (avoiding macOS
+/// WindowServer replicant snapshot loops).
 final class MenuBarTrackCapsuleView: NSView {
     private let artworkView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let eqHostView = NSView()
     private var eqBarLayers: [CALayer] = []
-    private var eqTimer: Timer?
     private var eqPhase: Int = 0
     private var isPlayingState: Bool = false
 
     public private(set) var preferredWidth: CGFloat = 120.0
 
-    private static let minWidth: CGFloat = 76.0
-    private static let maxWidth: CGFloat = 136.0
+    public static let minWidth: CGFloat = 76.0
+    public static let maxWidth: CGFloat = 136.0
     private static let capsuleHeight: CGFloat = 20.0
+    private static let statusBarHeight: CGFloat = 22.0
     private static let horizontalPadding: CGFloat = 4.5
     private static let artworkSize: CGFloat = 14.0
     private static let spacing: CGFloat = 4.0
     private static let eqWidth: CGFloat = 12.0
     private static let eqHeight: CGFloat = 12.0
 
+    private static let titleFont = NSFont.systemFont(ofSize: 11.5, weight: .medium)
     private static let organumGold = NSColor(red: 222.0 / 255.0, green: 184.0 / 255.0, blue: 99.0 / 255.0, alpha: 1.0)
+    private static let activeEqHeights: [CGFloat] = [0.45, 0.92, 0.62, 0.80]
+    private static let pausedEqHeights: [CGFloat] = [0.25, 0.25, 0.25, 0.25]
     private static let barPatterns: [[CGFloat]] = [
         [0.42, 0.92, 0.56, 0.78],
         [0.84, 0.45, 0.96, 0.40],
@@ -122,6 +127,132 @@ final class MenuBarTrackCapsuleView: NSView {
         return "\(cleanTitle) — \(cleanArtist)"
     }
 
+    public static func preferredWidth(for title: String, artist: String) -> CGFloat {
+        let displayText = formattedTrackText(title: title, artist: artist, includeArtist: false)
+        let textWidth = ceil((displayText as NSString).size(withAttributes: [.font: titleFont]).width)
+        let idealWidth = horizontalPadding * 2
+            + artworkSize
+            + spacing
+            + textWidth
+            + spacing
+            + eqWidth
+            + 2.0
+        return min(maxWidth, max(minWidth, idealWidth))
+    }
+
+    /// Pre-renders the menu bar track pill once into a 2x Retina `NSBitmapImageRep`
+    /// so AppKit/WindowServer never invokes live drawing handlers or CALayer snapshots.
+    public static func renderPillImage(
+        title: String,
+        artist: String,
+        isPlaying: Bool,
+        artwork: NSImage?,
+        isDark: Bool
+    ) -> (image: NSImage, width: CGFloat) {
+        let displayText = formattedTrackText(title: title, artist: artist, includeArtist: false)
+        let width = preferredWidth(for: title, artist: artist)
+        let height = statusBarHeight
+
+        let scale = 2
+        let pixelsWide = max(2, Int(ceil(width)) * scale)
+        let pixelsHigh = Int(height) * scale
+
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: pixelsWide,
+            pixelsHigh: pixelsHigh,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else {
+            let empty = NSImage(size: NSSize(width: width, height: height))
+            empty.isTemplate = false
+            return (empty, width)
+        }
+        rep.size = NSSize(width: width, height: height)
+
+        if let graphicsContext = NSGraphicsContext(bitmapImageRep: rep) {
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = graphicsContext
+            let cg = graphicsContext.cgContext
+            cg.scaleBy(x: CGFloat(pixelsWide) / width, y: CGFloat(pixelsHigh) / height)
+
+            // 1. Capsule background & 0.5pt border
+            let pillY = round((height - capsuleHeight) / 2.0)
+            let pillRect = NSRect(x: 0.25, y: pillY + 0.25, width: width - 0.5, height: capsuleHeight - 0.5)
+            let pillPath = NSBezierPath(roundedRect: pillRect, xRadius: capsuleHeight / 2.0, yRadius: capsuleHeight / 2.0)
+
+            let bgColor = isDark ? NSColor(white: 0.08, alpha: 0.78) : NSColor(white: 0.12, alpha: 0.12)
+            let borderColor = isDark ? NSColor(white: 1.0, alpha: 0.16) : NSColor(white: 0.0, alpha: 0.14)
+            let textColor = isDark ? NSColor(white: 0.96, alpha: 1.0) : NSColor(white: 0.08, alpha: 0.92)
+            let barColor = isPlaying
+                ? organumGold
+                : (isDark ? NSColor(white: 1.0, alpha: 0.42) : NSColor(white: 0.1, alpha: 0.45))
+
+            bgColor.setFill()
+            pillPath.fill()
+            borderColor.setStroke()
+            pillPath.lineWidth = 0.5
+            pillPath.stroke()
+
+            // 2. Left 14x14 rounded-rect artwork thumbnail
+            let artY = round((height - artworkSize) / 2.0)
+            let artRect = NSRect(x: horizontalPadding, y: artY, width: artworkSize, height: artworkSize)
+            let resolvedArt = artwork ?? fallbackArtworkImage()
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(roundedRect: artRect, xRadius: 3.5, yRadius: 3.5).addClip()
+            resolvedArt.draw(in: artRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            NSGraphicsContext.restoreGraphicsState()
+
+            // 3. Right 4 vertical equalizer bars
+            let eqX = max(horizontalPadding + artworkSize + spacing, width - horizontalPadding - eqWidth)
+            let eqY = round((height - eqHeight) / 2.0)
+            let heights = isPlaying ? activeEqHeights : pausedEqHeights
+            let maxBarH = eqHeight - 2.0
+            let barW: CGFloat = 2.0
+            let barGap: CGFloat = 1.2
+            barColor.setFill()
+            for i in 0..<4 {
+                let ratio = i < heights.count ? heights[i] : 0.4
+                let h = max(2.0, round(maxBarH * ratio))
+                let bx = eqX + CGFloat(i) * (barW + barGap)
+                let by = eqY + round((eqHeight - h) / 2.0)
+                let barRect = NSRect(x: bx, y: by, width: barW, height: h)
+                NSBezierPath(roundedRect: barRect, xRadius: 1.0, yRadius: 1.0).fill()
+            }
+
+            // 4. Middle tail-truncated track title
+            let textX = artRect.maxX + spacing
+            let textW = max(20.0, eqX - spacing - textX)
+            let textH: CGFloat = 15.0
+            let textY = round((height - textH) / 2.0) - 0.5
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineBreakMode = .byTruncatingTail
+            paragraph.alignment = .left
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: titleFont,
+                .foregroundColor: textColor,
+                .paragraphStyle: paragraph
+            ]
+            (displayText as NSString).draw(
+                with: NSRect(x: textX, y: textY, width: textW, height: textH),
+                options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+                attributes: attrs
+            )
+
+            NSGraphicsContext.restoreGraphicsState()
+        }
+
+        let image = NSImage(size: NSSize(width: width, height: height))
+        image.addRepresentation(rep)
+        image.isTemplate = false
+        return (image, width)
+    }
+
     public func update(title: String, artist: String, isPlaying: Bool, artwork: NSImage?) {
         let displayText = Self.formattedTrackText(title: title, artist: artist, includeArtist: false)
         if titleLabel.stringValue != displayText {
@@ -139,21 +270,12 @@ final class MenuBarTrackCapsuleView: NSView {
         }
 
         if isPlaying {
-            startAnimationsIfNeeded()
+            layoutEqBars(heights: Self.activeEqHeights, animated: false)
         } else {
-            stopAnimations()
-            layoutEqBars(heights: [0.25, 0.25, 0.25, 0.25], animated: false)
+            layoutEqBars(heights: Self.pausedEqHeights, animated: false)
         }
 
-        let textWidth = ceil((displayText as NSString).size(withAttributes: [.font: titleLabel.font ?? NSFont.systemFont(ofSize: 11.5, weight: .medium)]).width)
-        let idealWidth = Self.horizontalPadding * 2
-            + Self.artworkSize
-            + Self.spacing
-            + textWidth
-            + Self.spacing
-            + Self.eqWidth
-            + 2.0
-        preferredWidth = min(Self.maxWidth, max(Self.minWidth, idealWidth))
+        preferredWidth = Self.preferredWidth(for: title, artist: artist)
         needsLayout = true
     }
 
@@ -177,21 +299,11 @@ final class MenuBarTrackCapsuleView: NSView {
     }
 
     private func startAnimationsIfNeeded() {
-        guard eqTimer == nil else { return }
-        let timer = Timer(timeInterval: 0.32, repeats: true) { [weak self] _ in
-            guard let self, self.isPlayingState else { return }
-            self.eqPhase = (self.eqPhase + 1) % Self.barPatterns.count
-            self.layoutEqBars(heights: Self.barPatterns[self.eqPhase], animated: false)
-        }
-        timer.tolerance = 0.08
-        RunLoop.main.add(timer, forMode: .common)
-        eqTimer = timer
         layoutEqBars(heights: Self.barPatterns[eqPhase], animated: false)
     }
 
     public func stopAnimations() {
-        eqTimer?.invalidate()
-        eqTimer = nil
+        eqPhase = 0
     }
 
     public func animateTapFeedback() {

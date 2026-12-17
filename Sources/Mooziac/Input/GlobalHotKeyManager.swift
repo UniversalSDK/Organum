@@ -362,7 +362,7 @@ public final class GlobalHotKeyManager {
         }
 
         guard accessibilityRetryTimer == nil else { return }
-        accessibilityRetryTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] timer in
+        let retryTimer = Timer.scheduledTimer(withTimeInterval: 15.0, repeats: true) { [weak self] timer in
             guard let self = self, self.isEnabled else {
                 timer.invalidate()
                 self?.accessibilityRetryTimer = nil
@@ -378,6 +378,8 @@ public final class GlobalHotKeyManager {
                 NotificationCenter.default.post(name: Self.accessibilityStateDidChangeNotification, object: nil)
             }
         }
+        retryTimer.tolerance = 5.0
+        accessibilityRetryTimer = retryTimer
     }
 
     private func registerHardwareMediaKeyMonitor() {

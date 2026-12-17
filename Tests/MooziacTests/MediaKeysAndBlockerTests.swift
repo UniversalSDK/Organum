@@ -363,4 +363,47 @@ final class MediaKeysAndBlockerTests: XCTestCase {
         XCTAssertTrue(StatusItemManager.isDoubleClick(clickCount: 1, elapsedSincePreviousClick: 0.20))
         XCTAssertFalse(StatusItemManager.isDoubleClick(clickCount: 1, elapsedSincePreviousClick: 0.45))
     }
+
+    func testMenuBarPillRendersStaticRetinaBitmapWithoutSubviews() {
+        for isDark in [true, false] {
+            for isPlaying in [true, false] {
+                let rendered = MenuBarTrackCapsuleView.renderPillImage(
+                    title: "Once Upon a Time",
+                    artist: "Austin Farwell",
+                    isPlaying: isPlaying,
+                    artwork: nil,
+                    isDark: isDark
+                )
+                XCTAssertGreaterThanOrEqual(rendered.width, MenuBarTrackCapsuleView.minWidth)
+                XCTAssertLessThanOrEqual(rendered.width, MenuBarTrackCapsuleView.maxWidth)
+                XCTAssertFalse(rendered.image.isTemplate)
+                XCTAssertEqual(rendered.image.size.width, rendered.width, accuracy: 0.1)
+                XCTAssertEqual(rendered.image.size.height, 22.0, accuracy: 0.1)
+                let bitmapRep = rendered.image.representations.first as? NSBitmapImageRep
+                XCTAssertNotNil(bitmapRep)
+                XCTAssertEqual(bitmapRep?.pixelsWide, Int(ceil(rendered.width)) * 2)
+                XCTAssertEqual(bitmapRep?.pixelsHigh, 44)
+            }
+        }
+    }
+
+    func testAppArtworkHelperBlurredCacheIsBoundedAndDownsamplesPillArt() {
+        let helper = AppArtworkHelper.shared
+        XCTAssertEqual(helper.blurredArtworkCache.countLimit, 8)
+        XCTAssertEqual(helper.blurredArtworkCache.totalCostLimit, 6 * 1024 * 1024)
+
+        let sourceImg = NSImage(size: NSSize(width: 400, height: 400), flipped: false) { rect in
+            NSColor.systemBlue.setFill()
+            rect.fill()
+            return true
+        }
+        if let tiff = sourceImg.tiffRepresentation,
+           let downsampled = helper.downsample(data: tiff, targetSize: 20),
+           let cg = downsampled.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            XCTAssertLessThanOrEqual(cg.width, 40)
+            XCTAssertLessThanOrEqual(cg.height, 40)
+        } else {
+            XCTFail("Expected pill downsample to succeed")
+        }
+    }
 }

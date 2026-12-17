@@ -311,7 +311,20 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
                         var patchedParse = function parse(text, reviver) {
                             var res = _origParse.apply(this, arguments);
                             if (res && typeof res === 'object') {
-                                pruneObject(res, 0);
+                                var shouldPrune = true;
+                                if (typeof text === 'string') {
+                                    shouldPrune = text.length >= 128 && (
+                                        text.indexOf('adPlacement') !== -1 ||
+                                        text.indexOf('playerAds') !== -1 ||
+                                        text.indexOf('adSlots') !== -1 ||
+                                        text.indexOf('adSignalsInfo') !== -1 ||
+                                        text.indexOf('adBreak') !== -1 ||
+                                        text.indexOf('playerAdParams') !== -1
+                                    );
+                                }
+                                if (shouldPrune) {
+                                    pruneObject(res, 0);
+                                }
                             }
                             return res;
                         };
@@ -331,7 +344,7 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
                         try {
                             var player = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
                             var video = document.querySelector('video');
-                            if (!player || !video) return;
+                            if (!player || !video || (video.paused && !_wasYtmAd)) return;
                             var isAd = (player.classList && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting')));
                             if (!isAd && typeof player.getPresentingPlayerType === 'function') {
                                 try { if (player.getPresentingPlayerType(true) === 2) isAd = true; } catch(e) {}
@@ -352,7 +365,7 @@ class YTMWebViewContainer: NSView, WKNavigationDelegate, WKUIDelegate, WKHTTPCoo
                                 video.muted = _mutedBeforeYtmAd;
                             }
                         } catch(e) {}
-                    }, 500);
+                    }, 2000);
                 } catch(e) {}
             })();
             """,

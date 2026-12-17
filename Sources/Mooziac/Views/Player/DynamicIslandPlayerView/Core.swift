@@ -328,7 +328,7 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
         let shouldRun = isPlaying && window?.isVisible == true && !isHidden
         if shouldRun {
             guard liveProgressTimer == nil else { return }
-            liveProgressTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            let timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
                 guard let self = self,
                       let win = self.window, win.isVisible, !self.isHidden,
                       NowPlayingManager.shared.currentState.isPlaying else {
@@ -337,6 +337,8 @@ class DynamicIslandPlayerView: NSView, NSSearchFieldDelegate, NSControlTextEditi
                 }
                 self.refreshDisplayedProgress(for: NowPlayingManager.shared.currentState)
             }
+            timer.tolerance = 0.05
+            liveProgressTimer = timer
         } else {
             stopLiveProgressTimer()
         }
